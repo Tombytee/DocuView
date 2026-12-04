@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const on = (channel, cb) => ipcRenderer.on(channel, (_e, ...args) => cb(...args));
+
+contextBridge.exposeInMainWorld('api', {
+  openDialog: () => ipcRenderer.invoke('file:dialog'),
+  readFile: (p) => ipcRenderer.invoke('file:read', p),
+  readDocText: (p) => ipcRenderer.invoke('file:readdoc', p),
+  getInitialFile: () => ipcRenderer.invoke('file:initial'),
+  pathForFile: (f) => webUtils.getPathForFile(f),
+  recent: {
+    get: () => ipcRenderer.invoke('recent:get'),
+    add: (e) => ipcRenderer.invoke('recent:add', e),
+    remove: (p) => ipcRenderer.invoke('recent:remove', p),
+    clear: () => ipcRenderer.invoke('recent:clear'),
+  },
+  setFullscreen: (on) => ipcRenderer.send('win:fullscreen', on),
+  setTheme: (color, symbol) => ipcRenderer.send('theme:set', color, symbol),
+  find: (text, opts) => ipcRenderer.send('find:start', text, opts || {}),
+  stopFind: () => ipcRenderer.send('find:stop'),
+  openExternal: (url) => ipcRenderer.send('open-external', url),
+  onOpenPath: (cb) => on('open-path', cb),
+  onFullscreen: (cb) => on('fullscreen-changed', cb),
+  onFindResult: (cb) => on('find:result', cb),
+});

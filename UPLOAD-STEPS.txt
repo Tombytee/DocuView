@@ -1,0 +1,16 @@
+GITHUB PAR UPLOAD KARNE KE STEPS (hidden folder ka masla nahi aayega)
+
+1. Is zip ko extract karo.
+2. github.com par repository kholo -> Add file -> Upload files.
+3. Extract kiye folder ke andar ki SAARI items ko Explorer se select karke
+   browser ke upload box mein DRAG karo (file picker se nahi).
+   Dikhna chahiye: src, scripts, build, tests, package.json, README.md, build-windows.yml
+4. Commit changes dabao.
+5. Repo -> Add file -> Create new file. Naam likho:
+       .github/workflows/build-windows.yml
+   (slash type karte hi folder ban jata hai)
+   Ab is zip ki "build-windows.yml" file kholo (Notepad se), saara text copy karke yahan paste karo.
+   Commit changes.
+6. Actions tab -> Build Windows installer -> Run workflow.
+7. ~5 minute baad run ke neeche Artifacts -> DocuView-Windows download karo.
+   Usme Setup .exe (installer) aur Portable .exe milegi.

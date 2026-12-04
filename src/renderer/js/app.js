@@ -1,0 +1,477 @@
+import { UserError, esc, el } from './util.js';
+
+const api = window.api;
+const $ = (s) => document.querySelector(s);
+
+// ---------------------------------------------------------------- format tables
+const LOADERS = {
+  pdf: () => import('./viewers/pdf.js'),
+  docx: () => import('./viewers/docx.js'),
+  doc: () => import('./viewers/doc.js'),
+  sheet: () => import('./viewers/sheet.js'),
+  pptx: () => import('./viewers/pptx.js'),
+  text: () => import('./viewers/text.js'),
+  markdown: () => import('./viewers/markdown.js'),
+  html: () => import('./viewers/html.js'),
+  rtf: () => import('./viewers/rtf.js'),
+  odt: () => import('./viewers/odt.js'),
+  epub: () => import('./viewers/epub.js'),
+  image: () => import('./viewers/image.js'),
+};
+const EXT_KIND = {
+  pdf: 'pdf', docx: 'docx', doc: 'doc', rtf: 'rtf', odt: 'odt',
+  xlsx: 'sheet', xls: 'sheet', ods: 'sheet', csv: 'sheet', tsv: 'sheet',
+  pptx: 'pptx', odp: 'pptx',
+  txt: 'text', log: 'text', ini: 'text', json: 'text', yml: 'text', yaml: 'text', xml: 'text',
+  md: 'markdown', markdown: 'markdown', html: 'html', htm: 'html', epub: 'epub',
+  png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', bmp: 'image', svg: 'image',
+};
+const BADGE = {
+  pdf: 'pdf', doc: 'word', docx: 'word', rtf: 'word', odt: 'word',
+  xls: 'excel', xlsx: 'excel', ods: 'excel', csv: 'excel', tsv: 'excel',
+  ppt: 'ppt', pptx: 'ppt', odp: 'ppt', html: 'web', htm: 'web', xml: 'web', md: 'web', epub: 'book',
+};
+const CHIPS = ['PDF', 'DOCX', 'DOC', 'XLSX', 'XLS', 'PPTX', 'TXT', 'RTF', 'ODT', 'ODS', 'ODP', 'CSV', 'MD', 'HTML', 'XML', 'EPUB', 'JSON', 'Images'];
+const SHORTCUTS = [
+  ['Open file', 'Ctrl+O'], ['Find', 'Ctrl+F'], ['Next / previous match', 'F3 / Shift+F3'],
+  ['Zoom in / out', 'Ctrl++ / Ctrl+-'], ['Fit width', 'Ctrl+0'], ['Fit page', 'Ctrl+9'], ['Actual size', 'Ctrl+1'],
+  ['Next / previous page', 'Ctrl+↓ / Ctrl+↑'], ['First / last page', 'Ctrl+Home / Ctrl+End'], ['Go to page', 'Ctrl+G'],
+  ['Rotate right / left', 'Ctrl+R / Ctrl+Shift+R'], ['Full screen', 'F11'], ['Toggle dark theme', 'Ctrl+Shift+D'],
+  ['Close document', 'Ctrl+W'], ['Settings', 'Ctrl+,'], ['Back / close find', 'Esc'],
+];
+const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+
+// ---------------------------------------------------------------- settings & theme
+const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: false };
+let settings = { ...defaults };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('docuview.settings') || '{}')); } catch { /* ignore */ }
+const saveSettings = () => { try { localStorage.setItem('docuview.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme() {
+  const dark = settings.theme === 'system' ? mq.matches : settings.theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.classList.toggle('invert-docs', !!settings.invert);
+  document.body.classList.toggle('reduce-motion', !!settings.motion);
+  api.setTheme(dark ? '#1c1c1c' : '#f7f7f7', dark ? '#ffffff' : '#1b1b1b');
+}
+mq.addEventListener('change', applyTheme);
+
+// ---------------------------------------------------------------- state
+const state = { view: 'home', file: null, ctrl: null, zoom: 1, mode: 'fixed', pages: 1, page: 1, fs: false };
+const viewer = $('#viewer');
+let opening = false;
+let queued = null;
+let lastFindQ = '';
+
+function toast(msg, ms = 3200) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (t.hidden = true), ms);
+}
+const progress = (on) => $('#progress').classList.toggle('on', on);
+const kindBadge = (ext) => BADGE[ext] || '';
+const fmtSize = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+const dirOf = (p) => p.slice(0, Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')));
+function ago(t) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return 'Just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  if (s < 172800) return 'Yesterday';
+  return new Date(t).toLocaleDateString();
+}
+
+// ---------------------------------------------------------------- views
+function showView(name) {
+  state.view = name;
+  for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
+  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name || (name === 'doc' && false)));
+  $('#toolbar').hidden = name !== 'doc';
+  $('#doc-title').textContent = name === 'doc' && state.file ? state.file.name : 'DocuView';
+  if (name === 'home' || name === 'recent') renderRecent();
+  if (name === 'doc') viewer.focus({ preventScroll: true });
+}
+
+function recentRow(r, card) {
+  const n = el('div', card ? 'card' : 'row');
+  n.tabIndex = 0;
+  n.innerHTML = `<div class="badge ${kindBadge(r.ext)}">${esc(r.ext.slice(0, 4))}</div>
+    <div class="meta"><b>${esc(r.name)}</b><small>${esc(dirOf(r.path))}</small><small>${ago(r.openedAt)} · ${fmtSize(r.size)}</small></div>`;
+  const go = () => openPath(r.path);
+  n.addEventListener('click', go);
+  n.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  return n;
+}
+
+async function renderRecent() {
+  const list = await api.recent.get();
+  const home = $('#home-recent');
+  home.replaceChildren();
+  if (state.file) {
+    const c = el('div', 'card');
+    c.tabIndex = 0;
+    c.style.borderColor = 'var(--accent)';
+    c.innerHTML = `<div class="badge ${kindBadge(state.file.ext)}">${esc(state.file.ext.slice(0, 4))}</div><div class="meta"><b>${esc(state.file.name)}</b><small>Continue reading</small></div>`;
+    c.addEventListener('click', () => showView('doc'));
+    c.addEventListener('keydown', (e) => { if (e.key === 'Enter') showView('doc'); });
+    home.append(c);
+  }
+  list.slice(0, 8).forEach((r) => home.append(recentRow(r, true)));
+  if (!home.children.length) home.append(el('div', 'empty-msg', 'Documents you open will show up here.'));
+  const full = $('#recent-list');
+  full.replaceChildren();
+  list.forEach((r) => {
+    const row = recentRow(r, false);
+    const x = el('button', 'ghost', '<svg class="i"><use href="#i-x"/></svg>');
+    x.title = 'Remove from list';
+    x.addEventListener('click', async (e) => { e.stopPropagation(); await api.recent.remove(r.path); renderRecent(); });
+    row.append(x);
+    full.append(row);
+  });
+  if (!list.length) full.append(el('div', 'empty-msg', 'No recent files yet.'));
+}
+
+// ---------------------------------------------------------------- opening documents
+function sniffKind(file) {
+  const d = file.data;
+  const ext = file.ext;
+  const isZip = d[0] === 0x50 && d[1] === 0x4b;
+  const isOle = d[0] === 0xd0 && d[1] === 0xcf && d[2] === 0x11 && d[3] === 0xe0;
+  const head = String.fromCharCode(...d.subarray(0, 6));
+  if (ext === 'pdf') return 'pdf';
+  if (head.startsWith('{\\rtf') && ['doc', 'docx', 'rtf', 'txt'].includes(ext)) return 'rtf';
+  if (ext === 'doc') return isZip ? 'docx' : 'doc';
+  if (['docx', 'pptx'].includes(ext) && isOle) {
+    throw new UserError('This file is encrypted (password-protected) or is an older binary file with the wrong extension. Remove the password in Office, or save it as a new .' + ext + ', then open it again.', 'Protected document');
+  }
+  if (ext === 'ppt') {
+    if (isZip) return 'pptx';
+    throw new UserError('Legacy PowerPoint (.ppt) files cannot be rendered. Open the file in PowerPoint, choose Save As → .pptx, then open the .pptx here.', 'Format not supported');
+  }
+  if (EXT_KIND[ext]) return EXT_KIND[ext];
+  // unknown extension: open as text if it looks like text
+  const probe = d.subarray(0, 8192);
+  if (!probe.includes(0)) return 'text';
+  throw new UserError(`The “.${ext || 'unknown'}” format is not supported. Supported formats: PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), RTF, TXT, CSV, Markdown, HTML, XML, EPUB and common image types.`, 'Format not supported');
+}
+
+function destroyCurrent() {
+  if (state.ctrl) { try { state.ctrl.destroy(); } catch { /* ignore */ } }
+  state.ctrl = null;
+  viewer.replaceChildren();
+  viewer.className = '';
+  viewer.removeAttribute('style');
+  closeFind();
+  $('#notice').hidden = true;
+}
+
+function showError(err, file) {
+  viewer.replaceChildren();
+  const c = el('div', 'error-card');
+  const msg = err && err.userFacing ? err.message : 'This file may be damaged, or it uses features that DocuView cannot display.';
+  const title = err && err.title ? err.title : 'Something went wrong';
+  c.innerHTML = `<svg class="i"><use href="#i-warn"/></svg><h3>${esc(title)}</h3><p>${esc(msg)}</p>
+    ${file ? `<p><small>${esc(file.name)}</small></p>` : ''}
+    ${err && !err.userFacing ? `<details><summary>Technical details</summary>${esc(String(err.message || err))}</details>` : ''}
+    <button class="primary" id="err-open"><svg class="i"><use href="#i-open"/></svg><span>Open another file</span></button>`;
+  viewer.append(c);
+  c.querySelector('#err-open').addEventListener('click', chooseFile);
+}
+
+async function openPath(p) {
+  if (opening) { queued = p; return; }
+  opening = true;
+  progress(true);
+  try {
+    let file;
+    try {
+      file = await api.readFile(p);
+    } catch (e) {
+      const m = String(e && e.message);
+      if (m.includes('NOT_FOUND')) { toast('That file no longer exists.'); await api.recent.remove(p); renderRecent(); return; }
+      if (m.includes('TOO_LARGE')) { toast('That file is larger than 600 MB and cannot be opened.'); return; }
+      toast('Could not read that file. It may be locked by another program.');
+      return;
+    }
+    await openFile(file);
+  } finally {
+    opening = false;
+    progress(false);
+    if (queued) { const q = queued; queued = null; openPath(q); }
+  }
+}
+
+async function openFile(file) {
+  destroyCurrent();
+  state.file = file;
+  state.pages = 1; state.page = 1;
+  updatePageUI();
+  showView('doc');
+  const ctx = {
+    setPages(n) { state.pages = n; updatePageUI(); },
+    setPage(n) { state.page = n; updatePageUI(); },
+    notice(msg) { $('#notice span').textContent = msg; $('#notice').hidden = false; },
+    askPassword(reason) {
+      return new Promise((resolve) => {
+        const dlg = $('#pwd-dialog');
+        $('#pwd-msg').textContent = reason || 'This document is protected. Enter the password to open it.';
+        const input = $('#pwd-input');
+        input.value = '';
+        dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok' ? input.value : null), { once: true });
+        dlg.returnValue = 'cancel';
+        dlg.showModal();
+        input.focus();
+      });
+    },
+  };
+  try {
+    const kind = sniffKind(file);
+    const mod = await LOADERS[kind]();
+    if (kind === 'text' && !EXT_KIND[file.ext]) ctx.notice(`Unknown file type “.${file.ext}” — shown as plain text.`);
+    const ctrl = await mod.render(file, viewer, ctx);
+    state.ctrl = ctrl;
+    configureToolbar();
+    if (ctrl.zoomable) {
+      if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), 1.5), 'width'); else setZoom(1, 'fixed');
+    }
+    const list = await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
+    void list;
+    viewer.focus({ preventScroll: true });
+  } catch (err) {
+    console.error(err);
+    state.ctrl = null;
+    configureToolbar();
+    showError(err, file);
+  }
+  $('#doc-title').textContent = file.name;
+  document.title = file.name + ' — DocuView';
+}
+
+async function chooseFile() {
+  const p = await api.openDialog();
+  if (p) openPath(p);
+}
+
+function closeDoc() {
+  destroyCurrent();
+  state.file = null;
+  document.title = 'DocuView';
+  showView('home');
+}
+
+// ---------------------------------------------------------------- toolbar
+function configureToolbar() {
+  const c = state.ctrl;
+  $('#g-zoom').hidden = !(c && c.zoomable);
+  $('#b-rot').hidden = !(c && c.rotate);
+  $('#g-pages').hidden = !(c && c.goto);
+  $('#b-search').hidden = !c;
+}
+function updatePageUI() {
+  $('#page-total').textContent = '/ ' + state.pages;
+  const inp = $('#page-input');
+  if (document.activeElement !== inp) inp.value = state.page;
+  $('#g-pages').hidden = !(state.ctrl && state.ctrl.goto) || state.pages < 1;
+}
+
+function setZoom(z, mode = 'fixed') {
+  const c = state.ctrl;
+  if (!c || !c.zoomable) return;
+  z = Math.min(c.maxZoom || 5, Math.max(c.minZoom || 0.25, z));
+  const ratio = viewer.scrollHeight ? viewer.scrollTop / viewer.scrollHeight : 0;
+  state.zoom = z;
+  state.mode = mode;
+  c.applyZoom(z);
+  if (!c.keepsScroll) viewer.scrollTop = ratio * viewer.scrollHeight;
+  $('#zoom-label').textContent = Math.round(z * 100) + '%';
+}
+function zoomStep(dir) {
+  const z = state.zoom;
+  const next = dir > 0 ? ZOOMS.find((v) => v > z + 0.001) || ZOOMS[ZOOMS.length - 1] : [...ZOOMS].reverse().find((v) => v < z - 0.001) || ZOOMS[0];
+  setZoom(next);
+}
+function fit(mode) { if (state.ctrl && state.ctrl.zoomable) setZoom(state.ctrl.fit(mode), mode); }
+function gotoPage(n) {
+  const c = state.ctrl;
+  if (!c || !c.goto) return;
+  n = Math.min(state.pages, Math.max(1, n | 0));
+  c.goto(n);
+  state.page = n;
+  updatePageUI();
+}
+function rotate(d) { if (state.ctrl && state.ctrl.rotate) state.ctrl.rotate(d); }
+
+// ---------------------------------------------------------------- find
+function openFind() {
+  if (state.view !== 'doc' || !state.ctrl) return;
+  $('#findbar').hidden = false;
+  const i = $('#find-input');
+  i.focus();
+  i.select();
+}
+function closeFind() {
+  if ($('#findbar').hidden) return;
+  $('#findbar').hidden = true;
+  $('#find-count').textContent = '';
+  lastFindQ = '';
+  api.stopFind();
+  if (state.ctrl && state.ctrl.clearSearch) state.ctrl.clearSearch();
+  viewer.focus({ preventScroll: true });
+}
+async function doFind(dir = 1, fresh = false) {
+  const q = $('#find-input').value;
+  const c = state.ctrl;
+  if (!c) return;
+  if (!q) { $('#find-count').textContent = ''; api.stopFind(); if (c.clearSearch) c.clearSearch(); lastFindQ = ''; return; }
+  if (c.search) {
+    $('#find-count').textContent = 'Searching…';
+    const r = await c.search(q, dir);
+    if (r) $('#find-count').textContent = r.total ? `${r.index} / ${r.total}` : 'No results';
+  } else {
+    api.find(q, { forward: dir > 0, findNext: !fresh && lastFindQ === q });
+    lastFindQ = q;
+    setTimeout(() => $('#find-input').focus(), 0);
+  }
+}
+api.onFindResult((r) => {
+  if (state.ctrl && !state.ctrl.search) $('#find-count').textContent = r.total ? `${r.active} / ${r.total}` : 'No results';
+});
+
+// ---------------------------------------------------------------- fullscreen
+function toggleFullscreen() { api.setFullscreen(!state.fs); }
+api.onFullscreen((on) => {
+  state.fs = on;
+  document.body.classList.toggle('fs', on);
+  document.body.classList.remove('show-bar');
+  if (state.mode !== 'fixed') setTimeout(() => fit(state.mode), 80);
+});
+window.addEventListener('mousemove', (e) => {
+  if (!state.fs) return;
+  if (e.clientY < 10) document.body.classList.add('show-bar');
+  else if (e.clientY > 70) document.body.classList.remove('show-bar');
+});
+
+// ---------------------------------------------------------------- wiring
+document.querySelectorAll('.nav').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+$('#b-open').addEventListener('click', chooseFile);
+$('#b-open-big').addEventListener('click', chooseFile);
+$('#b-prev').addEventListener('click', () => gotoPage(state.page - 1));
+$('#b-next').addEventListener('click', () => gotoPage(state.page + 1));
+$('#page-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { gotoPage(parseInt(e.target.value, 10) || 1); viewer.focus(); }
+  e.stopPropagation();
+});
+$('#page-input').addEventListener('blur', updatePageUI);
+$('#b-zin').addEventListener('click', () => zoomStep(1));
+$('#b-zout').addEventListener('click', () => zoomStep(-1));
+$('#b-fitw').addEventListener('click', () => fit('width'));
+$('#b-fitp').addEventListener('click', () => fit('page'));
+$('#b-rot').addEventListener('click', () => rotate(90));
+$('#b-search').addEventListener('click', openFind);
+$('#b-full').addEventListener('click', toggleFullscreen);
+$('#b-clear-recent').addEventListener('click', async () => { await api.recent.clear(); renderRecent(); });
+$('#b-notice-x').addEventListener('click', () => ($('#notice').hidden = true));
+$('#b-find-x').addEventListener('click', closeFind);
+$('#b-find-next').addEventListener('click', () => doFind(1));
+$('#b-find-prev').addEventListener('click', () => doFind(-1));
+let findTimer = 0;
+$('#find-input').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => doFind(1, true), 250); });
+$('#find-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); clearTimeout(findTimer); doFind(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+});
+
+// settings UI
+$('#s-theme').value = settings.theme;
+$('#s-zoom').value = settings.zoom;
+$('#s-invert').checked = settings.invert;
+$('#s-motion').checked = settings.motion;
+$('#s-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applyTheme(); });
+$('#s-zoom').addEventListener('change', (e) => { settings.zoom = e.target.value; saveSettings(); });
+$('#s-invert').addEventListener('change', (e) => { settings.invert = e.target.checked; saveSettings(); applyTheme(); });
+$('#s-motion').addEventListener('change', (e) => { settings.motion = e.target.checked; saveSettings(); applyTheme(); });
+$('#shortcut-list').innerHTML = SHORTCUTS.map(([a, k]) => `<div><span>${esc(a)}</span><kbd>${esc(k)}</kbd></div>`).join('');
+$('#format-chips').innerHTML = CHIPS.map((c) => `<span class="chip">${c}</span>`).join('');
+
+// Ctrl+wheel zoom
+let wheelAcc = 0, wheelRaf = 0;
+viewer.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey || !state.ctrl || !state.ctrl.zoomable) return;
+  e.preventDefault();
+  wheelAcc += e.deltaY;
+  if (wheelRaf) return;
+  wheelRaf = requestAnimationFrame(() => {
+    if (Math.abs(wheelAcc) > 4) zoomStep(wheelAcc < 0 ? 1 : -1);
+    wheelAcc = 0; wheelRaf = 0;
+  });
+}, { passive: false });
+
+// refit on resize
+let rz = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(rz);
+  rz = setTimeout(() => { if (state.view === 'doc' && state.mode !== 'fixed') fit(state.mode); }, 150);
+});
+
+// keyboard
+window.addEventListener('keydown', (e) => {
+  const ctrl = e.ctrlKey || e.metaKey;
+  const k = e.key;
+  const inDoc = state.view === 'doc' && state.ctrl;
+  const handled = () => { e.preventDefault(); e.stopPropagation(); };
+  if (ctrl && k.toLowerCase() === 'o') return handled(), chooseFile();
+  if (ctrl && k === ',') return handled(), showView('settings');
+  if (ctrl && e.shiftKey && k.toLowerCase() === 'd') {
+    handled();
+    settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    $('#s-theme').value = settings.theme; saveSettings(); applyTheme(); return;
+  }
+  if (ctrl && k.toLowerCase() === 'w' && state.file) return handled(), closeDoc();
+  if (k === 'F11') return handled(), toggleFullscreen();
+  if (k === 'Escape') {
+    if (!$('#findbar').hidden) return handled(), closeFind();
+    if (state.fs) return handled(), api.setFullscreen(false);
+    if (state.view !== 'doc') return handled(), showView(state.file ? 'doc' : 'home');
+    return;
+  }
+  if (!inDoc) return;
+  if (ctrl && k.toLowerCase() === 'f') return handled(), openFind();
+  if (k === 'F3') return handled(), (openFind(), doFind(e.shiftKey ? -1 : 1));
+  if (ctrl && (k === '=' || k === '+')) return handled(), zoomStep(1);
+  if (ctrl && (k === '-' || k === '_')) return handled(), zoomStep(-1);
+  if (ctrl && k === '0') return handled(), fit('width');
+  if (ctrl && k === '9') return handled(), fit('page');
+  if (ctrl && k === '1') return handled(), setZoom(1);
+  if (ctrl && k.toLowerCase() === 'r') return handled(), rotate(e.shiftKey ? -90 : 90);
+  if (ctrl && k.toLowerCase() === 'g') return handled(), $('#page-input').focus(), $('#page-input').select();
+  if (ctrl && k === 'ArrowDown') return handled(), gotoPage(state.page + 1);
+  if (ctrl && k === 'ArrowUp') return handled(), gotoPage(state.page - 1);
+  if (ctrl && k === 'Home') return handled(), gotoPage(1);
+  if (ctrl && k === 'End') return handled(), gotoPage(state.pages);
+}, true);
+
+// drag & drop
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('#drop-overlay').hidden = false; });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop-overlay').hidden = true; } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $('#drop-overlay').hidden = true;
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  const p = api.pathForFile(f);
+  if (p) openPath(p); else toast('Could not read the dropped item. Drop a file from Explorer.');
+});
+
+api.onOpenPath((p) => openPath(p));
+
+// ---------------------------------------------------------------- boot
+applyTheme();
+configureToolbar();
+showView('home');
+api.getInitialFile().then((p) => { if (p) openPath(p); });

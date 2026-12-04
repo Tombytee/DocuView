@@ -1,0 +1,260 @@
+import { UserError, el } from '../util.js';
+
+const pdfjs = window.pdfjsLib;
+const BASE = (p) => new URL(p, location.href).href;
+if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = BASE('vendor/pdf.worker.min.js');
+
+const CSS_PER_PT = 96 / 72;
+
+export async function render(file, viewer, ctx) {
+  if (!pdfjs) throw new Error('PDF engine is missing (run "npm run vendor").');
+  let cancelled = false;
+  const task = pdfjs.getDocument({
+    data: file.data,
+    cMapUrl: BASE('vendor/cmaps/'),
+    cMapPacked: true,
+    standardFontDataUrl: BASE('vendor/standard_fonts/'),
+    isEvalSupported: false,
+  });
+  task.onPassword = async (update, reason) => {
+    const pw = await ctx.askPassword(reason === 2 ? 'Incorrect password. Try again.' : null);
+    if (pw == null) { cancelled = true; task.destroy(); } else update(pw);
+  };
+  let pdf;
+  try {
+    pdf = await task.promise;
+  } catch (e) {
+    if (cancelled) throw new UserError('Password entry was cancelled.', 'Protected document');
+    if (e && e.name === 'InvalidPDFException') throw new UserError('This file is not a valid PDF or it is damaged.');
+    if (e && e.name === 'PasswordException') throw new UserError('The password was not accepted.', 'Protected document');
+    throw e;
+  }
+
+  const N = pdf.numPages;
+  ctx.setPages(N);
+  const first = await pdf.getPage(1);
+  const firstDims = first.getViewport({ scale: 1, rotation: first.rotate });
+
+  let zoom = 1;
+  let rot = 0;
+  const host = el('div', 'pdf-pages');
+  viewer.append(host);
+
+  const entries = [];
+  for (let i = 0; i < N; i++) {
+    const div = el('div', 'pdf-page');
+    div.dataset.num = i + 1;
+    entries.push({ num: i + 1, div, w: firstDims.width, h: firstDims.height, visible: false, rendered: false, gen: 0, textDivs: [], strs: [] });
+    host.append(div);
+  }
+
+  const scale = () => zoom * CSS_PER_PT;
+  const dispDims = (e) => (rot % 180 ? { w: e.h, h: e.w } : { w: e.w, h: e.h });
+  function sizeEntry(e) {
+    const d = dispDims(e);
+    e.div.style.width = Math.floor(d.w * scale()) + 'px';
+    e.div.style.height = Math.floor(d.h * scale()) + 'px';
+  }
+  entries.forEach(sizeEntry);
+
+  // ---------- lazy rendering ----------
+  const queue = [];
+  let pumping = false;
+  function release(e) {
+    e.gen++;
+    if (e.task) { try { e.task.cancel(); } catch { /* ignore */ } e.task = null; }
+    e.div.replaceChildren();
+    e.rendered = false;
+    e.rendering = false;
+    e.textDivs = [];
+    e.strs = [];
+    if (e.page) { try { e.page.cleanup(); } catch { /* ignore */ } }
+  }
+  async function renderPage(e) {
+    if (e.rendered || e.rendering) return;
+    e.rendering = true;
+    const gen = ++e.gen;
+    try {
+      const page = await pdf.getPage(e.num);
+      if (gen !== e.gen) return;
+      e.page = page;
+      const intr = page.getViewport({ scale: 1, rotation: page.rotate });
+      e.w = intr.width; e.h = intr.height;
+      const vp = page.getViewport({ scale: scale(), rotation: (page.rotate + rot) % 360 });
+      e.div.style.width = Math.floor(vp.width) + 'px';
+      e.div.style.height = Math.floor(vp.height) + 'px';
+      const out = Math.min(window.devicePixelRatio || 1, 2);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(vp.width * out);
+      canvas.height = Math.floor(vp.height * out);
+      canvas.style.width = Math.floor(vp.width) + 'px';
+      canvas.style.height = Math.floor(vp.height) + 'px';
+      const rt = page.render({
+        canvasContext: canvas.getContext('2d', { alpha: false }),
+        viewport: vp,
+        transform: out !== 1 ? [out, 0, 0, out, 0, 0] : null,
+        background: '#ffffff',
+      });
+      e.task = rt;
+      await rt.promise;
+      if (gen !== e.gen) return;
+      e.div.replaceChildren(canvas);
+      const tc = await page.getTextContent();
+      if (gen !== e.gen) return;
+      const tdiv = el('div', 'textLayer');
+      tdiv.style.setProperty('--scale-factor', vp.scale);
+      e.div.append(tdiv);
+      const textDivs = [];
+      const strs = [];
+      await pdfjs.renderTextLayer({ textContentSource: tc, container: tdiv, viewport: vp, textDivs, textContentItemsStr: strs }).promise;
+      if (gen !== e.gen) return;
+      e.textDivs = textDivs;
+      e.strs = strs;
+      e.rendered = true;
+      applyHighlights(e);
+    } catch (err) {
+      if (err && err.name === 'RenderingCancelledException') return;
+      console.warn('Page render failed', e.num, err);
+    } finally {
+      if (gen === e.gen) e.rendering = false;
+    }
+  }
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    while (queue.length) {
+      const cur = state.page;
+      queue.sort((a, b) => Math.abs(a.num - cur) - Math.abs(b.num - cur));
+      const e = queue.shift();
+      if (e.visible) await renderPage(e);
+    }
+    pumping = false;
+  }
+  const state = { page: 1 };
+  const io = new IntersectionObserver(
+    (list) => {
+      for (const it of list) {
+        const e = entries[+it.target.dataset.num - 1];
+        e.visible = it.isIntersecting;
+        if (it.isIntersecting) { if (!e.rendered && !queue.includes(e)) queue.push(e); }
+        else if (e.rendered || e.rendering) release(e);
+      }
+      pump();
+    },
+    { root: viewer, rootMargin: '1400px 0px' }
+  );
+  entries.forEach((e) => io.observe(e.div));
+
+  // ---------- current page tracking ----------
+  let raf = 0;
+  function updateCurrent() {
+    raf = 0;
+    const probe = viewer.scrollTop + viewer.clientHeight / 3;
+    let lo = 0, hi = N - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (entries[mid].div.offsetTop <= probe) lo = mid; else hi = mid - 1;
+    }
+    if (lo + 1 !== state.page) { state.page = lo + 1; ctx.setPage(state.page); }
+  }
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(updateCurrent); };
+  viewer.addEventListener('scroll', onScroll, { passive: true });
+
+  function relayout() {
+    const cur = entries[state.page - 1];
+    const frac = cur.div.offsetHeight ? (viewer.scrollTop - cur.div.offsetTop) / cur.div.offsetHeight : 0;
+    for (const e of entries) {
+      sizeEntry(e);
+      if (e.rendered || e.rendering) {
+        release(e);
+        if (e.visible && !queue.includes(e)) queue.push(e);
+      }
+    }
+    viewer.scrollTop = cur.div.offsetTop + frac * cur.div.offsetHeight;
+    pump();
+  }
+
+  // ---------- search ----------
+  let query = '';
+  let matches = [];
+  let cur = -1;
+  const strCache = new Map();
+  async function pageStrings(num) {
+    if (strCache.has(num)) return strCache.get(num);
+    const page = await pdf.getPage(num);
+    const tc = await page.getTextContent();
+    const s = tc.items.filter((it) => it.str !== undefined).map((it) => it.str.toLowerCase());
+    strCache.set(num, s);
+    return s;
+  }
+  function applyHighlights(e) {
+    if (!query || !e.rendered) return;
+    const q = query.toLowerCase();
+    let k = 0;
+    e.strs.forEach((s, idx) => {
+      const d = e.textDivs[idx];
+      if (!d) return;
+      const hit = s.toLowerCase().includes(q);
+      d.classList.toggle('hit', hit);
+      const isCur = hit && matches[cur] && matches[cur].page === e.num && matches[cur].k === k;
+      d.classList.toggle('cur', !!isCur);
+      if (isCur) d.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (hit) k++;
+    });
+  }
+  function clearHighlights() {
+    for (const e of entries) for (const d of e.textDivs) d.classList.remove('hit', 'cur');
+  }
+  async function search(q, dir = 1) {
+    if (!q) { query = ''; matches = []; cur = -1; clearHighlights(); return { index: 0, total: 0 }; }
+    if (q !== query) {
+      query = q; matches = []; cur = -1;
+      const ql = q.toLowerCase();
+      for (let p = 1; p <= N; p++) {
+        const s = await pageStrings(p);
+        let k = 0;
+        s.forEach((t) => { if (t.includes(ql)) matches.push({ page: p, k: k++ }); });
+        if (q !== query) return null;
+      }
+      if (!matches.length) { clearHighlights(); return { index: 0, total: 0 }; }
+      cur = Math.max(0, matches.findIndex((m) => m.page >= state.page));
+    } else if (matches.length) {
+      cur = (cur + dir + matches.length) % matches.length;
+    }
+    if (!matches.length) return { index: 0, total: 0 };
+    const m = matches[cur];
+    const e = entries[m.page - 1];
+    if (e.rendered) applyHighlights(e);
+    else viewer.scrollTop = e.div.offsetTop - 12;
+    // re-run highlights on pages that are already drawn so old "current" marks are cleared
+    entries.forEach((x) => { if (x.rendered && x !== e) applyHighlights(x); });
+    return { index: cur + 1, total: matches.length };
+  }
+
+  return {
+    zoomable: true,
+    keepsScroll: true,
+    minZoom: 0.25,
+    maxZoom: 5,
+    applyZoom(z) { zoom = z; relayout(); },
+    fit(mode) {
+      const d = dispDims(entries[state.page - 1]);
+      const byW = (viewer.clientWidth - 48) / (d.w * CSS_PER_PT);
+      if (mode === 'page') return Math.min(byW, (viewer.clientHeight - 32) / (d.h * CSS_PER_PT));
+      return byW;
+    },
+    goto(n) {
+      const e = entries[Math.min(N, Math.max(1, n)) - 1];
+      viewer.scrollTop = e.div.offsetTop - 12;
+    },
+    rotate(deg) { rot = (rot + deg + 360) % 360; relayout(); },
+    search,
+    clearSearch() { query = ''; matches = []; cur = -1; clearHighlights(); },
+    destroy() {
+      io.disconnect();
+      viewer.removeEventListener('scroll', onScroll);
+      entries.forEach((e) => { if (e.task) { try { e.task.cancel(); } catch { /* ignore */ } } });
+      try { pdf.destroy(); } catch { /* ignore */ }
+    },
+  };
+}
