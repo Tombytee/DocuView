@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const on = (channel, cb) => ipcRenderer.on(channel, (_e, ...args) => cb(...args));
 
 contextBridge.exposeInMainWorld('api', {
+  lowEnd: process.argv.includes('--docuview-low-end=1'),
   openDialog: () => ipcRenderer.invoke('file:dialog'),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   readDocText: (p) => ipcRenderer.invoke('file:readdoc', p),

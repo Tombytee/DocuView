@@ -64,3 +64,6 @@ Security: sandboxed renderer, context isolation, strict Content-Security-Policy,
 
 ## Startup speed
 Files are served straight from disk, the window is shown immediately, V8 code cache is enabled, and the PDF stylesheet plus all engines load on demand. Note: the Portable .exe unpacks itself on every launch and is always slower to start than the installed version.
+
+## Low-end PCs
+On machines with 6 GB RAM or less (or 2 CPU threads or fewer) the app switches on Chromium's low-end device mode, starts with reduced motion, renders PDF pages at a lower pixel density and keeps fewer pages in memory. Nothing to configure.

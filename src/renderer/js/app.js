@@ -42,7 +42,7 @@ const SHORTCUTS = [
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
 // ---------------------------------------------------------------- settings & theme
-const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: false };
+const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: !!api.lowEnd }; // low-end PCs start with reduced motion
 let settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('docuview.settings') || '{}')); } catch { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('docuview.settings', JSON.stringify(settings)); } catch { /* ignore */ } };

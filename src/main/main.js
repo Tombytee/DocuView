@@ -1,3 +1,4 @@
+const os = require('os');
 const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -5,6 +6,11 @@ const fs = require('fs');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
+
+// Low-end detection: <= 6 GB RAM or <= 2 CPU threads -> lighter rendering and Chromium low-end mode.
+const LOW_END = os.totalmem() <= 6 * 1024 ** 3 || os.cpus().length <= 2;
+if (LOW_END) app.commandLine.appendSwitch('enable-low-end-device-mode');
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 // Lets Windows group taskbar buttons / show the right icon and name in the Start menu.
 app.setAppUserModelId('com.subham.docuview');
@@ -19,7 +25,7 @@ const EXTS = [
 const MAX_BYTES = 600 * 1024 * 1024;
 const THEMES = {
   light: { bg: '#f8f9ff', bar: '#f8f9ff', symbol: '#191c20' },
-  dark: { bg: '#111318', bar: '#111318', symbol: '#e3e3e3' },
+  dark: { bg: '#202124', bar: '#202124', symbol: '#e8eaed' },
 };
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -65,6 +71,7 @@ function createWindow() {
       sandbox: true,
       spellcheck: false,
       backgroundThrottling: true,
+      additionalArguments: [`--docuview-low-end=${LOW_END ? 1 : 0}`],
       v8CacheOptions: 'bypassHeatCheck', // cache compiled JS from the first run -> faster next start
     },
   });

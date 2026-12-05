@@ -83,7 +83,7 @@ export async function render(file, viewer, ctx) {
       const vp = page.getViewport({ scale: scale(), rotation: (page.rotate + rot) % 360 });
       e.div.style.width = Math.floor(vp.width) + 'px';
       e.div.style.height = Math.floor(vp.height) + 'px';
-      const out = Math.min(window.devicePixelRatio || 1, 2);
+      const out = Math.min(window.devicePixelRatio || 1, window.api.lowEnd ? 1.25 : 2);
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(vp.width * out);
       canvas.height = Math.floor(vp.height * out);
@@ -141,7 +141,7 @@ export async function render(file, viewer, ctx) {
       }
       pump();
     },
-    { root: viewer, rootMargin: '1400px 0px' }
+    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : '1400px 0px' }
   );
   entries.forEach((e) => io.observe(e.div));
 
