@@ -61,3 +61,6 @@ Security: sandboxed renderer, context isolation, strict Content-Security-Policy,
 
 ## Icons
 `build/icon.ico` (16-256 px) is used for the installer, the exe and Start-menu shortcut; `src/main/icon.png` for the window. If Windows still shows an old icon after reinstalling, uninstall the old version first and restart Explorer (the icon cache).
+
+## Startup speed
+Files are served straight from disk, the window is shown immediately, V8 code cache is enabled, and the PDF stylesheet plus all engines load on demand. Note: the Portable .exe unpacks itself on every launch and is always slower to start than the installed version.

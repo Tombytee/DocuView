@@ -96,7 +96,7 @@ function showView(name) {
 }
 
 function recentRow(r, card) {
-  const n = el('div', card ? 'card' : 'row');
+  const n = el('div', 'row');
   n.tabIndex = 0;
   n.innerHTML = `<div class="badge ${kindBadge(r.ext)}">${esc(r.ext.slice(0, 4))}</div>
     <div class="meta"><b>${esc(r.name)}</b><small>${esc(dirOf(r.path))}</small><small>${ago(r.openedAt)} · ${fmtSize(r.size)}</small></div>`;
@@ -111,7 +111,7 @@ async function renderRecent() {
   const home = $('#home-recent');
   home.replaceChildren();
   if (state.file) {
-    const c = el('div', 'card current');
+    const c = el('div', 'row current');
     c.tabIndex = 0;
     c.innerHTML = `<div class="badge ${kindBadge(state.file.ext)}">${esc(state.file.ext.slice(0, 4))}</div><div class="meta"><b>${esc(state.file.name)}</b><small>Continue reading</small></div>`;
     c.addEventListener('click', () => showView('doc'));
@@ -394,7 +394,7 @@ $('#s-zoom').addEventListener('change', (e) => { settings.zoom = e.target.value;
 $('#s-invert').addEventListener('change', (e) => { settings.invert = e.target.checked; saveSettings(); applyTheme(); });
 $('#s-motion').addEventListener('change', (e) => { settings.motion = e.target.checked; saveSettings(); applyTheme(); });
 $('#shortcut-list').innerHTML = SHORTCUTS.map(([a, k]) => `<div><span>${esc(a)}</span><kbd>${esc(k)}</kbd></div>`).join('');
-$('#format-chips').innerHTML = CHIPS.map((c) => `<span class="chip">${c}</span>`).join('');
+$('#format-chips').textContent = 'Supported: ' + CHIPS.join(' · ');
 
 // Ctrl+wheel zoom
 let wheelAcc = 0, wheelRaf = 0;

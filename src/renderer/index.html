@@ -5,7 +5,6 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data: about:; connect-src 'self' blob: data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DocuView</title>
-<link rel="stylesheet" href="vendor/pdf_viewer.css">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -49,11 +48,11 @@
   <aside id="sidebar">
     <div class="brand" title="DocuView"><svg class="logo"><use href="#i-logo"/></svg></div>
     <nav>
-      <button class="nav" data-view="home" title="Home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
-      <button class="nav" data-view="recent" title="Recent files"><svg class="i"><use href="#i-clock"/></svg><span>Recent</span></button>
+      <button class="nav" data-view="home" title="Home"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span><span class="lbl">Home</span></button>
+      <button class="nav" data-view="recent" title="Recent files"><span class="pill"><svg class="i"><use href="#i-clock"/></svg></span><span class="lbl">Recent</span></button>
     </nav>
     <div class="spacer"></div>
-    <button class="nav" data-view="settings" title="Settings (Ctrl+,)"><svg class="i"><use href="#i-settings"/></svg><span>Settings</span></button>
+    <button class="nav" data-view="settings" title="Settings (Ctrl+,)"><span class="pill"><svg class="i"><use href="#i-settings"/></svg></span><span class="lbl">Settings</span></button>
   </aside>
 
   <main id="main">
@@ -84,39 +83,44 @@
     </header>
 
     <section id="view-home" class="view">
-      <div class="hero">
-        <svg class="hero-logo"><use href="#i-logo"/></svg>
-        <h1>Open anything. Read it beautifully.</h1>
-        <p>PDF, Word, Excel, PowerPoint, EPUB and more — fast, private, and entirely on your PC.</p>
-        <div class="hero-actions">
-          <button id="b-open-big" class="primary big"><svg class="i"><use href="#i-open"/></svg><span>Browse files</span></button>
-          <span class="hint"><svg class="i"><use href="#i-upload"/></svg>or drop a file anywhere · <kbd>Ctrl</kbd>+<kbd>O</kbd></span>
+      <div class="page">
+        <h1>Home</h1>
+        <div class="dropzone">
+          <span class="dz-icon"><svg class="i"><use href="#i-upload"/></svg></span>
+          <div class="dz-text"><b>Open a document</b><small>Drag a file anywhere into this window, or press <kbd>Ctrl</kbd> + <kbd>O</kbd></small></div>
+          <button id="b-open-big" class="primary"><svg class="i"><use href="#i-open"/></svg><span>Browse files</span></button>
         </div>
-        <div class="chips" id="format-chips"></div>
+        <p class="formats" id="format-chips"></p>
+        <h2 class="section-title">Recent</h2>
+        <div id="home-recent" class="list"></div>
       </div>
-      <h2 class="section-title">Recently opened</h2>
-      <div id="home-recent" class="cards"></div>
     </section>
 
     <section id="view-recent" class="view" hidden>
-      <div class="row-head"><h1>Recent files</h1><button id="b-clear-recent" class="ghost"><svg class="i"><use href="#i-trash"/></svg><span>Clear all</span></button></div>
-      <div id="recent-list" class="list"></div>
+      <div class="page">
+        <div class="row-head"><h1>Recent files</h1><button id="b-clear-recent" class="text-btn"><svg class="i"><use href="#i-trash"/></svg><span>Clear all</span></button></div>
+        <div id="recent-list" class="list"></div>
+      </div>
     </section>
 
     <section id="view-settings" class="view" hidden>
-      <h1>Settings</h1>
-      <div class="setting"><div><b>Theme</b><small>Match Windows or choose one.</small></div>
-        <select id="s-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-      <div class="setting"><div><b>Default zoom</b><small>Applied when a document opens.</small></div>
-        <select id="s-zoom"><option value="fit">Fit width</option><option value="100">100%</option></select></div>
-      <div class="setting"><div><b>Invert documents in dark theme</b><small>Easier on the eyes at night. Images are inverted too.</small></div>
-        <label class="switch"><input type="checkbox" id="s-invert"><span></span></label></div>
-      <div class="setting"><div><b>Reduce motion</b><small>Turns off transitions and animations.</small></div>
-        <label class="switch"><input type="checkbox" id="s-motion"><span></span></label></div>
-      <h2 class="section-title">Keyboard shortcuts</h2>
-      <div class="shortcuts" id="shortcut-list"></div>
-      <h2 class="section-title">About</h2>
-      <p class="muted">DocuView 1.1 · Documents are opened locally and never uploaded. Scripts and external images inside documents are blocked.</p>
+      <div class="page">
+        <h1>Settings</h1>
+        <div class="setting-group">
+          <div class="setting"><div><b>Theme</b><small>Match Windows or choose one.</small></div>
+            <select id="s-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+          <div class="setting"><div><b>Default zoom</b><small>Applied when a document opens.</small></div>
+            <select id="s-zoom"><option value="fit">Fit width</option><option value="100">100%</option></select></div>
+          <div class="setting"><div><b>Invert documents in dark theme</b><small>Easier on the eyes at night. Images are inverted too.</small></div>
+            <label class="switch"><input type="checkbox" id="s-invert"><span></span></label></div>
+          <div class="setting"><div><b>Reduce motion</b><small>Turns off transitions and animations.</small></div>
+            <label class="switch"><input type="checkbox" id="s-motion"><span></span></label></div>
+        </div>
+        <h2 class="section-title">Keyboard shortcuts</h2>
+        <div class="shortcuts" id="shortcut-list"></div>
+        <h2 class="section-title">About</h2>
+        <p class="muted">DocuView 1.2 · Documents are opened locally and never uploaded. Scripts and external images inside documents are blocked.</p>
+      </div>
     </section>
 
     <section id="view-doc" class="view doc" hidden>

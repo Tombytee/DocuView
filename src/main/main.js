@@ -1,7 +1,6 @@
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { pathToFileURL } = require('url');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -19,8 +18,13 @@ const EXTS = [
 ];
 const MAX_BYTES = 600 * 1024 * 1024;
 const THEMES = {
-  light: { bg: '#f6f7fb', bar: '#f6f7fb', symbol: '#1b1b1b' },
-  dark: { bg: '#16171d', bar: '#16171d', symbol: '#ffffff' },
+  light: { bg: '#f8f9ff', bar: '#f8f9ff', symbol: '#191c20' },
+  dark: { bg: '#111318', bar: '#111318', symbol: '#e3e3e3' },
+};
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf',
 };
 
 let win = null;
@@ -48,7 +52,7 @@ function createWindow() {
   const theme = THEMES[readJson('theme.json', { t: 'light' }).t] || THEMES.light;
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 760, minHeight: 520,
-    show: false,
+    show: true, // show the window frame instantly (themed background) instead of waiting for the first paint
     backgroundColor: theme.bg,
     title: 'DocuView',
     icon: nativeImage.createFromPath(ICON),
@@ -61,10 +65,9 @@ function createWindow() {
       sandbox: true,
       spellcheck: false,
       backgroundThrottling: true,
+      v8CacheOptions: 'bypassHeatCheck', // cache compiled JS from the first run -> faster next start
     },
   });
-  Menu.setApplicationMenu(null); // no default menu bar: lighter and cleaner
-  win.once('ready-to-show', () => win.show());
   win.loadURL('app://local/index.html');
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -88,12 +91,18 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    protocol.handle('app', (req) => {
-      const url = new URL(req.url);
-      const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
-      const full = path.normalize(path.join(ROOT, rel));
-      if (!full.startsWith(ROOT)) return new Response('Forbidden', { status: 403 });
-      return net.fetch(pathToFileURL(full).toString());
+    Menu.setApplicationMenu(null); // no default menu bar: lighter and cleaner
+    protocol.handle('app', async (req) => {
+      try {
+        const url = new URL(req.url);
+        const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+        const full = path.normalize(path.join(ROOT, rel));
+        if (!full.startsWith(ROOT)) return new Response('Forbidden', { status: 403 });
+        const data = await fs.promises.readFile(full); // direct read: faster than net.fetch for many small files
+        return new Response(data, { headers: { 'content-type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream' } });
+      } catch {
+        return new Response('Not found', { status: 404 });
+      }
     });
     createWindow();
   });

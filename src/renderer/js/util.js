@@ -30,6 +30,11 @@ function loadScript(src) {
 }
 /** Loads a rendering engine only when a document needs it (keeps startup fast and RAM low). */
 export async function loadLib(name) {
+  if (name === 'pdf' && !document.querySelector('link[data-pdf]')) {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = 'vendor/pdf_viewer.css'; l.dataset.pdf = '1';
+    document.head.append(l);
+  }
   for (const f of LIBS[name]) await loadScript(f); // sequential: later files depend on earlier ones
 }
 
