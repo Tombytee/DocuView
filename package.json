@@ -1,6 +1,6 @@
 {
   "name": "docuview",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A lightweight, modern document viewer for Windows",
   "main": "src/main/main.js",
   "author": "Subham Kumar Prusty",
@@ -39,7 +39,7 @@
     ],
     "compression": "maximum",
     "win": {
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -47,27 +47,43 @@
       "fileAssociations": [
         {
           "ext": "pdf",
-          "name": "PDF Document"
+          "name": "PDF Document",
+          "icon": "build/icon.ico"
         },
         {
           "ext": "docx",
-          "name": "Word Document"
+          "name": "Word Document",
+          "icon": "build/icon.ico"
         },
         {
           "ext": "xlsx",
-          "name": "Excel Workbook"
+          "name": "Excel Workbook",
+          "icon": "build/icon.ico"
         },
         {
           "ext": "pptx",
-          "name": "PowerPoint Presentation"
+          "name": "PowerPoint Presentation",
+          "icon": "build/icon.ico"
         },
         {
           "ext": "epub",
-          "name": "EPUB Book"
+          "name": "EPUB Book",
+          "icon": "build/icon.ico"
         },
         {
           "ext": "md",
-          "name": "Markdown Document"
+          "name": "Markdown Document",
+          "icon": "build/icon.ico"
+        },
+        {
+          "ext": "odt",
+          "name": "OpenDocument Text",
+          "icon": "build/icon.ico"
+        },
+        {
+          "ext": "rtf",
+          "name": "Rich Text Document",
+          "icon": "build/icon.ico"
         }
       ]
     },
@@ -77,11 +93,23 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "${productName}-Setup-${version}.${ext}"
+      "artifactName": "${productName}-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "shortcutName": "DocuView",
+      "uninstallDisplayName": "DocuView",
+      "deleteAppDataOnUninstall": false
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
   },
   "optionalDependencies": {
     "pptx-preview": "^1.0.0"

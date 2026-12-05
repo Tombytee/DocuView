@@ -53,7 +53,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.classList.toggle('invert-docs', !!settings.invert);
   document.body.classList.toggle('reduce-motion', !!settings.motion);
-  api.setTheme(dark ? '#1c1c1c' : '#f7f7f7', dark ? '#ffffff' : '#1b1b1b');
+  api.setTheme(dark ? 'dark' : 'light');
 }
 mq.addEventListener('change', applyTheme);
 
@@ -88,7 +88,7 @@ function ago(t) {
 function showView(name) {
   state.view = name;
   for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
-  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name || (name === 'doc' && false)));
+  document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   $('#toolbar').hidden = name !== 'doc';
   $('#doc-title').textContent = name === 'doc' && state.file ? state.file.name : 'DocuView';
   if (name === 'home' || name === 'recent') renderRecent();
@@ -111,15 +111,14 @@ async function renderRecent() {
   const home = $('#home-recent');
   home.replaceChildren();
   if (state.file) {
-    const c = el('div', 'card');
+    const c = el('div', 'card current');
     c.tabIndex = 0;
-    c.style.borderColor = 'var(--accent)';
     c.innerHTML = `<div class="badge ${kindBadge(state.file.ext)}">${esc(state.file.ext.slice(0, 4))}</div><div class="meta"><b>${esc(state.file.name)}</b><small>Continue reading</small></div>`;
     c.addEventListener('click', () => showView('doc'));
     c.addEventListener('keydown', (e) => { if (e.key === 'Enter') showView('doc'); });
     home.append(c);
   }
-  list.slice(0, 8).forEach((r) => home.append(recentRow(r, true)));
+  list.filter((r) => !state.file || r.path !== state.file.path).slice(0, 8).forEach((r) => home.append(recentRow(r, true)));
   if (!home.children.length) home.append(el('div', 'empty-msg', 'Documents you open will show up here.'));
   const full = $('#recent-list');
   full.replaceChildren();
@@ -207,6 +206,7 @@ async function openPath(p) {
 async function openFile(file) {
   destroyCurrent();
   state.file = file;
+  $('#loader').hidden = false;
   state.pages = 1; state.page = 1;
   updatePageUI();
   showView('doc');
@@ -235,17 +235,17 @@ async function openFile(file) {
     state.ctrl = ctrl;
     configureToolbar();
     if (ctrl.zoomable) {
-      if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), 1.5), 'width'); else setZoom(1, 'fixed');
+      if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
     }
-    const list = await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
-    void list;
+    await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
     viewer.focus({ preventScroll: true });
   } catch (err) {
-    console.error(err);
+    if (err && err.userFacing) console.info(err.message); else console.error(err);
     state.ctrl = null;
     configureToolbar();
     showError(err, file);
   }
+  $('#loader').hidden = true;
   $('#doc-title').textContent = file.name;
   document.title = file.name + ' — DocuView';
 }
@@ -268,13 +268,13 @@ function configureToolbar() {
   $('#g-zoom').hidden = !(c && c.zoomable);
   $('#b-rot').hidden = !(c && c.rotate);
   $('#g-pages').hidden = !(c && c.goto);
-  $('#b-search').hidden = !c;
+  $('#g-tools').hidden = !c;
 }
 function updatePageUI() {
   $('#page-total').textContent = '/ ' + state.pages;
   const inp = $('#page-input');
   if (document.activeElement !== inp) inp.value = state.page;
-  $('#g-pages').hidden = !(state.ctrl && state.ctrl.goto) || state.pages < 1;
+  $('#g-pages').hidden = !(state.ctrl && state.ctrl.goto) || state.pages < 2;
 }
 
 function setZoom(z, mode = 'fixed') {
@@ -455,10 +455,12 @@ window.addEventListener('keydown', (e) => {
 
 // drag & drop
 let dragDepth = 0;
-window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; $('#drop-overlay').hidden = false; });
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('#drop-overlay').hidden = false; });
 window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop-overlay').hidden = true; } });
-window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
 window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
   e.preventDefault();
   dragDepth = 0;
   $('#drop-overlay').hidden = true;
@@ -469,6 +471,10 @@ window.addEventListener('drop', (e) => {
 });
 
 api.onOpenPath((p) => openPath(p));
+
+// ---------------------------------------------------------------- safety net
+window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => { console.error('Unhandled rejection', e.reason); });
 
 // ---------------------------------------------------------------- boot
 applyTheme();

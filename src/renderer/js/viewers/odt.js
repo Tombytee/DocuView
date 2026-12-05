@@ -1,10 +1,11 @@
-import { UserError, el, domController } from '../util.js';
+import { UserError, el, domController, loadLib } from '../util.js';
 import { odtToHtml } from '../lib/odf.js';
 
 export async function render(file, viewer, ctx) {
   let html;
   const urls = [];
   try {
+    await loadLib('jszip');
     const zip = await window.JSZip.loadAsync(file.data);
     html = await odtToHtml(zip, urls);
   } catch {

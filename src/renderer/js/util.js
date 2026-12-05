@@ -6,6 +6,33 @@ export class UserError extends Error {
   }
 }
 
+const LIBS = {
+  pdf: ['vendor/pdf.min.js'],
+  jszip: ['vendor/jszip.min.js'],
+  docx: ['vendor/jszip.min.js', 'vendor/docx-preview.min.js'],
+  xlsx: ['vendor/xlsx.full.min.js'],
+  markdown: ['vendor/marked.umd.js', 'vendor/purify.min.js'],
+  epub: ['vendor/jszip.min.js', 'vendor/epub.min.js'],
+  pptx: ['vendor/jszip.min.js', 'vendor/pptx-preview.js'],
+};
+const loaded = new Map();
+function loadScript(src) {
+  if (!loaded.has(src)) {
+    loaded.set(src, new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => { loaded.delete(src); reject(new Error('Could not load ' + src + ' (run "npm run vendor")')); };
+      document.head.append(s);
+    }));
+  }
+  return loaded.get(src);
+}
+/** Loads a rendering engine only when a document needs it (keeps startup fast and RAM low). */
+export async function loadLib(name) {
+  for (const f of LIBS[name]) await loadScript(f); // sequential: later files depend on earlier ones
+}
+
 export const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -55,6 +82,7 @@ export function domController(viewer, host, extra = {}) {
     zoomable: true,
     minZoom: 0.25,
     maxZoom: 5,
+    maxAutoZoom: 1,
     applyZoom(s) { host.style.zoom = s; },
     fit() {
       const prev = host.style.zoom;

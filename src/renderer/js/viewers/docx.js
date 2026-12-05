@@ -1,7 +1,7 @@
-import { UserError, el, toAB, trackPages, domController } from '../util.js';
+import { UserError, el, toAB, trackPages, domController, loadLib } from '../util.js';
 
 export async function render(file, viewer, ctx) {
-  if (!window.docx) throw new Error('DOCX engine is missing (run "npm run vendor").');
+  await loadLib('docx');
   const host = el('div', 'doc-host');
   const styles = el('div');
   viewer.append(styles, host);

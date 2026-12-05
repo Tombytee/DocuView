@@ -53,7 +53,11 @@ src/renderer/   UI (index.html, css/, js/app.js)
   js/lib/       RTF/ODF converters, CSV parser, spreadsheet grid, slide reader
 scripts/        copy-vendor.js copies browser libraries from node_modules at build time
 ```
+Performance: each rendering engine (pdf.js, SheetJS, EPUB, DOCX, ...) is loaded only when a document of that type is opened; PDF pages render lazily and are released when scrolled far away; spreadsheets and large text files load in chunks.
 Security: sandboxed renderer, context isolation, strict Content-Security-Policy, no remote content.
 
 ## Testing status
-See the delivery notes: the RTF converter and CSV parser have unit tests; all other renderers were written against each library's documented API and need a smoke test with real files on Windows before release.
+`npm test` runs unit tests (RTF converter, CSV parser). The interface and the text/RTF/CSV/XML/HTML/image/error views were checked in headless Chromium with screenshots. PDF, DOCX, XLSX, PPTX, EPUB rendering depend on third-party libraries and must be verified with real files on Windows.
+
+## Icons
+`build/icon.ico` (16-256 px) is used for the installer, the exe and Start-menu shortcut; `src/main/icon.png` for the window. If Windows still shows an old icon after reinstalling, uninstall the old version first and restart Explorer (the icon cache).

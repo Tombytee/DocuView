@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -7,60 +7,73 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
+// Lets Windows group taskbar buttons / show the right icon and name in the Start menu.
+app.setAppUserModelId('com.subham.docuview');
+
 const ROOT = path.join(__dirname, '..', 'renderer');
+const ICON = path.join(__dirname, 'icon.png');
 const EXTS = [
   'pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'txt', 'rtf', 'odt', 'ods', 'odp', 'csv', 'tsv',
   'md', 'markdown', 'html', 'htm', 'xml', 'epub', 'json', 'log', 'ini', 'yml', 'yaml',
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg',
 ];
 const MAX_BYTES = 600 * 1024 * 1024;
+const THEMES = {
+  light: { bg: '#f6f7fb', bar: '#f6f7fb', symbol: '#1b1b1b' },
+  dark: { bg: '#16171d', bar: '#16171d', symbol: '#ffffff' },
+};
 
 let win = null;
 
+const userFile = (n) => path.join(app.getPath('userData'), n);
+function readJson(name, fallback) {
+  try { return JSON.parse(fs.readFileSync(userFile(name), 'utf8')); } catch { return fallback; }
+}
+function writeJson(name, data) {
+  try { fs.mkdirSync(app.getPath('userData'), { recursive: true }); fs.writeFileSync(userFile(name), JSON.stringify(data)); } catch { /* ignore */ }
+}
+const readRecent = () => readJson('recent.json', []);
+const writeRecent = (l) => writeJson('recent.json', l.slice(0, 30));
+
 function fileFromArgv(argv) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
-  return args.find((a) => !a.startsWith('-') && fs.existsSync(a) && fs.statSync(a).isFile()) || null;
-}
-
-const recentFile = () => path.join(app.getPath('userData'), 'recent.json');
-function readRecent() {
-  try { return JSON.parse(fs.readFileSync(recentFile(), 'utf8')); } catch { return []; }
-}
-function writeRecent(list) {
-  try { fs.writeFileSync(recentFile(), JSON.stringify(list.slice(0, 30))); } catch { /* ignore */ }
+  for (const a of args) {
+    if (!a || a.startsWith('-')) continue;
+    try { if (fs.existsSync(a) && fs.statSync(a).isFile()) return a; } catch { /* ignore */ }
+  }
+  return null;
 }
 
 function createWindow() {
+  const theme = THEMES[readJson('theme.json', { t: 'light' }).t] || THEMES.light;
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 760, minHeight: 520,
     show: false,
-    backgroundColor: '#f7f7f7',
+    backgroundColor: theme.bg,
     title: 'DocuView',
+    icon: nativeImage.createFromPath(ICON),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#f7f7f7', symbolColor: '#1b1b1b', height: 48 },
+    titleBarOverlay: { color: theme.bar, symbolColor: theme.symbol, height: 48 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      backgroundThrottling: true,
     },
   });
-  Menu_off();
+  Menu.setApplicationMenu(null); // no default menu bar: lighter and cleaner
   win.once('ready-to-show', () => win.show());
   win.loadURL('app://local/index.html');
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.on('enter-full-screen', () => win.webContents.send('fullscreen-changed', true));
-  win.on('leave-full-screen', () => win.webContents.send('fullscreen-changed', false));
+  win.webContents.on('render-process-gone', () => { if (win) win.reload(); });
+  win.on('enter-full-screen', () => win && win.webContents.send('fullscreen-changed', true));
+  win.on('leave-full-screen', () => win && win.webContents.send('fullscreen-changed', false));
   win.webContents.on('found-in-page', (_e, r) =>
-    win.webContents.send('find:result', { active: r.activeMatchOrdinal, total: r.matches }));
+    win && win.webContents.send('find:result', { active: r.activeMatchOrdinal, total: r.matches }));
   win.on('closed', () => { win = null; });
-}
-
-function Menu_off() {
-  const { Menu } = require('electron');
-  Menu.setApplicationMenu(null); // no default menu bar: lighter, cleaner
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -110,19 +123,13 @@ ipcMain.handle('file:dialog', async () => {
 });
 
 ipcMain.handle('file:read', async (_e, p) => {
-  if (typeof p !== 'string') throw new Error('Invalid path');
+  if (typeof p !== 'string' || !p) throw new Error('NOT_FOUND');
   let st;
   try { st = await fs.promises.stat(p); } catch { throw new Error('NOT_FOUND'); }
   if (!st.isFile()) throw new Error('NOT_FOUND');
   if (st.size > MAX_BYTES) throw new Error('TOO_LARGE');
   const data = await fs.promises.readFile(p);
-  return {
-    path: p,
-    name: path.basename(p),
-    ext: path.extname(p).slice(1).toLowerCase(),
-    size: st.size,
-    data,
-  };
+  return { path: p, name: path.basename(p), ext: path.extname(p).slice(1).toLowerCase(), size: st.size, data };
 });
 
 ipcMain.handle('file:readdoc', async (_e, p) => {
@@ -142,9 +149,13 @@ ipcMain.handle('recent:remove', (_e, p) => { const l = readRecent().filter((r) =
 ipcMain.handle('recent:clear', () => { writeRecent([]); return []; });
 
 ipcMain.on('win:fullscreen', (_e, on) => { if (win) win.setFullScreen(!!on); });
-ipcMain.on('theme:set', (_e, color, symbol) => {
-  if (win && process.platform === 'win32') {
-    try { win.setTitleBarOverlay({ color, symbolColor: symbol, height: 48 }); } catch { /* ignore */ }
+ipcMain.on('theme:set', (_e, mode) => {
+  const t = THEMES[mode] ? mode : 'light';
+  writeJson('theme.json', { t });
+  if (!win) return;
+  win.setBackgroundColor(THEMES[t].bg);
+  if (process.platform === 'win32') {
+    try { win.setTitleBarOverlay({ color: THEMES[t].bar, symbolColor: THEMES[t].symbol, height: 48 }); } catch { /* ignore */ }
   }
 });
 ipcMain.on('find:start', (_e, text, opts) => {

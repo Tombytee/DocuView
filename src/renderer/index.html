@@ -11,6 +11,19 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <linearGradient id="lg-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>
+    <symbol id="i-logo" viewBox="0 0 1024 1024">
+      <rect x="40" y="40" width="944" height="944" rx="230" fill="url(#lg-bg)"/>
+      <path d="M290 180h340l124 124v520H290z" fill="#fff"/>
+      <path d="M630 180l124 124H630z" fill="#c4d2fa"/>
+      <rect x="360" y="420" width="330" height="36" rx="18" fill="#4f46e5"/>
+      <rect x="360" y="520" width="330" height="36" rx="18" fill="#4f46e5"/>
+      <rect x="360" y="620" width="250" height="36" rx="18" fill="#4f46e5"/>
+      <circle cx="710" cy="720" r="180" fill="#fff"/>
+      <circle cx="710" cy="720" r="158" fill="#0ea5e9"/>
+      <circle cx="690" cy="680" r="70" fill="none" stroke="#fff" stroke-width="28"/>
+      <path d="M742 732l64 68" stroke="#fff" stroke-width="30" stroke-linecap="round"/>
+    </symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
@@ -22,21 +35,19 @@
     <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></symbol>
     <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></symbol>
-    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
-    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   </defs>
 </svg>
 
 <div id="app">
   <aside id="sidebar">
-    <div class="brand" title="DocuView"><svg class="i"><use href="#i-file"/></svg></div>
+    <div class="brand" title="DocuView"><svg class="logo"><use href="#i-logo"/></svg></div>
     <nav>
       <button class="nav" data-view="home" title="Home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
       <button class="nav" data-view="recent" title="Recent files"><svg class="i"><use href="#i-clock"/></svg><span>Recent</span></button>
@@ -51,10 +62,10 @@
       <div id="doc-title" class="title">DocuView</div>
       <div id="toolbar" class="toolbar" hidden>
         <div class="group" id="g-pages">
-          <button id="b-prev" title="Previous page (PageUp)"><svg class="i"><use href="#i-up"/></svg></button>
-          <input id="page-input" type="text" inputmode="numeric" aria-label="Page">
+          <button id="b-prev" title="Previous page (Ctrl+↑)"><svg class="i"><use href="#i-up"/></svg></button>
+          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number">
           <span id="page-total">/ 1</span>
-          <button id="b-next" title="Next page (PageDown)"><svg class="i"><use href="#i-down"/></svg></button>
+          <button id="b-next" title="Next page (Ctrl+↓)"><svg class="i"><use href="#i-down"/></svg></button>
         </div>
         <div class="group" id="g-zoom">
           <button id="b-zout" title="Zoom out (Ctrl+-)"><svg class="i"><use href="#i-zout"/></svg></button>
@@ -63,8 +74,8 @@
           <button id="b-fitw" title="Fit width (Ctrl+0)"><svg class="i"><use href="#i-fitw"/></svg></button>
           <button id="b-fitp" title="Fit page (Ctrl+9)"><svg class="i"><use href="#i-fitp"/></svg></button>
         </div>
-        <div class="group">
-          <button id="b-rot" title="Rotate (Ctrl+R / Ctrl+Shift+R)"><svg class="i"><use href="#i-rot"/></svg></button>
+        <div class="group" id="g-tools">
+          <button id="b-rot" title="Rotate (Ctrl+R)"><svg class="i"><use href="#i-rot"/></svg></button>
           <button id="b-search" title="Find (Ctrl+F)"><svg class="i"><use href="#i-search"/></svg></button>
           <button id="b-full" title="Full screen (F11)"><svg class="i"><use href="#i-full"/></svg></button>
         </div>
@@ -74,9 +85,13 @@
 
     <section id="view-home" class="view">
       <div class="hero">
-        <h1>Open a document</h1>
-        <p>Drop a file anywhere in this window, or browse for one.</p>
-        <button id="b-open-big" class="primary big"><svg class="i"><use href="#i-open"/></svg><span>Browse files</span></button>
+        <svg class="hero-logo"><use href="#i-logo"/></svg>
+        <h1>Open anything. Read it beautifully.</h1>
+        <p>PDF, Word, Excel, PowerPoint, EPUB and more — fast, private, and entirely on your PC.</p>
+        <div class="hero-actions">
+          <button id="b-open-big" class="primary big"><svg class="i"><use href="#i-open"/></svg><span>Browse files</span></button>
+          <span class="hint"><svg class="i"><use href="#i-upload"/></svg>or drop a file anywhere · <kbd>Ctrl</kbd>+<kbd>O</kbd></span>
+        </div>
         <div class="chips" id="format-chips"></div>
       </div>
       <h2 class="section-title">Recently opened</h2>
@@ -96,16 +111,16 @@
         <select id="s-zoom"><option value="fit">Fit width</option><option value="100">100%</option></select></div>
       <div class="setting"><div><b>Invert documents in dark theme</b><small>Easier on the eyes at night. Images are inverted too.</small></div>
         <label class="switch"><input type="checkbox" id="s-invert"><span></span></label></div>
-      <div class="setting"><div><b>Reduce motion</b><small>Turns off transitions.</small></div>
+      <div class="setting"><div><b>Reduce motion</b><small>Turns off transitions and animations.</small></div>
         <label class="switch"><input type="checkbox" id="s-motion"><span></span></label></div>
       <h2 class="section-title">Keyboard shortcuts</h2>
       <div class="shortcuts" id="shortcut-list"></div>
       <h2 class="section-title">About</h2>
-      <p class="muted">DocuView 1.0 · Documents are opened locally and never uploaded. External images and scripts inside documents are blocked.</p>
+      <p class="muted">DocuView 1.1 · Documents are opened locally and never uploaded. Scripts and external images inside documents are blocked.</p>
     </section>
 
     <section id="view-doc" class="view doc" hidden>
-      <div id="notice" class="notice" hidden><svg class="i"><use href="#i-warn"/></svg><span></span><button class="ghost" id="b-notice-x"><svg class="i"><use href="#i-x"/></svg></button></div>
+      <div id="notice" class="notice" hidden><svg class="i"><use href="#i-warn"/></svg><span></span><button class="ghost" id="b-notice-x" title="Dismiss"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div id="findbar" hidden>
         <input id="find-input" type="text" placeholder="Find in document" aria-label="Find">
         <span id="find-count"></span>
@@ -114,12 +129,13 @@
         <button id="b-find-x" title="Close (Esc)"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
       <div id="viewer" tabindex="0"></div>
+      <div id="loader" hidden><div class="spinner"></div><span>Opening…</span></div>
     </section>
   </main>
 </div>
 
-<div id="drop-overlay" hidden><div>Drop to open</div></div>
-<div id="toast" hidden></div>
+<div id="drop-overlay" hidden><div><svg class="i"><use href="#i-upload"/></svg>Drop to open</div></div>
+<div id="toast" hidden role="status"></div>
 <dialog id="pwd-dialog">
   <form method="dialog">
     <h3>Password required</h3>
@@ -129,14 +145,6 @@
   </form>
 </dialog>
 
-<script src="vendor/jszip.min.js"></script>
-<script src="vendor/pdf.min.js"></script>
-<script src="vendor/docx-preview.min.js"></script>
-<script src="vendor/xlsx.full.min.js"></script>
-<script src="vendor/marked.umd.js"></script>
-<script src="vendor/purify.min.js"></script>
-<script src="vendor/epub.min.js"></script>
-<script src="vendor/pptx-preview.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

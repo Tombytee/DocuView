@@ -14,8 +14,21 @@ function highlightXml(text) {
   );
 }
 
+function prettyXml(src) {
+  if (/\n\s*</.test(src.trim())) return src; // already multi-line
+  let depth = 0;
+  return src.replace(/>\s*</g, '>\n<').split('\n').map((line) => {
+    const l = line.trim();
+    if (/^<\//.test(l)) depth = Math.max(0, depth - 1);
+    const out = '  '.repeat(depth) + l;
+    if (/^<[^!?\/][^>]*[^\/]>$/.test(l) && !/<\/[^>]+>$/.test(l)) depth++;
+    return out;
+  }).join('\n');
+}
+
 export async function render(file, viewer, ctx) {
-  const text = decodeText(file.data);
+  let text = decodeText(file.data);
+  if (file.ext === 'xml' && text.length < 1500000) text = prettyXml(text);
   const wrap = !['xml', 'json', 'log', 'yml', 'yaml', 'ini'].includes(file.ext);
   const host = el('div', 'doc-host');
   const paper = el('div', 'paper text-paper');

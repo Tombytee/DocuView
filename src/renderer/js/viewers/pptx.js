@@ -1,4 +1,4 @@
-import { UserError, el, toAB, trackPages, domController } from '../util.js';
+import { UserError, el, toAB, trackPages, domController, loadLib } from '../util.js';
 import { parsePptx, parseOdp, renderSlides } from '../lib/slides.js';
 
 async function simplified(file, viewer, ctx, host, urls) {
@@ -11,6 +11,7 @@ async function simplified(file, viewer, ctx, host, urls) {
 }
 
 export async function render(file, viewer, ctx) {
+  await loadLib('pptx').catch(() => loadLib('jszip'));
   const host = el('div', 'pptx-host');
   viewer.append(host);
   const urls = [];

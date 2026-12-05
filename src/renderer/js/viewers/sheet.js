@@ -1,4 +1,4 @@
-import { UserError, el, decodeText } from '../util.js';
+import { UserError, el, decodeText, loadLib } from '../util.js';
 import { parseDelimited, detectDelimiter } from '../lib/csv.js';
 import { mountGrid } from '../lib/grid.js';
 
@@ -46,14 +46,14 @@ function sheetModel(XLSX, ws) {
 }
 
 export async function render(file, viewer, ctx) {
-  const XLSX = window.XLSX;
-  if (!XLSX) throw new Error('Spreadsheet engine is missing (run "npm run vendor").');
   let sheets;
   if (file.ext === 'csv' || file.ext === 'tsv') {
     const text = decodeText(file.data);
     const delim = file.ext === 'tsv' ? '\t' : detectDelimiter(text);
     sheets = [{ name: file.name, build: () => csvModel(text, delim) }];
   } else {
+    await loadLib('xlsx');
+    const XLSX = window.XLSX;
     let wb;
     try {
       wb = XLSX.read(file.data, { type: 'array', cellStyles: true });

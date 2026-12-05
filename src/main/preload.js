@@ -15,7 +15,7 @@ contextBridge.exposeInMainWorld('api', {
     clear: () => ipcRenderer.invoke('recent:clear'),
   },
   setFullscreen: (on) => ipcRenderer.send('win:fullscreen', on),
-  setTheme: (color, symbol) => ipcRenderer.send('theme:set', color, symbol),
+  setTheme: (mode) => ipcRenderer.send('theme:set', mode),
   find: (text, opts) => ipcRenderer.send('find:start', text, opts || {}),
   stopFind: () => ipcRenderer.send('find:stop'),
   openExternal: (url) => ipcRenderer.send('open-external', url),

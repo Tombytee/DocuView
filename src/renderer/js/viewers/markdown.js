@@ -1,8 +1,8 @@
-import { UserError, el, decodeText, domController } from '../util.js';
+import { UserError, el, decodeText, domController, loadLib } from '../util.js';
 
 export async function render(file, viewer, ctx) {
+  await loadLib('markdown');
   const { marked, DOMPurify } = window;
-  if (!marked || !DOMPurify) throw new Error('Markdown engine is missing (run "npm run vendor").');
   const raw = decodeText(file.data);
   let html;
   try {

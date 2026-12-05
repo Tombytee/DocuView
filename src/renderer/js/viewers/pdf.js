@@ -1,13 +1,13 @@
-import { UserError, el } from '../util.js';
+import { UserError, el, loadLib } from '../util.js';
 
-const pdfjs = window.pdfjsLib;
 const BASE = (p) => new URL(p, location.href).href;
-if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = BASE('vendor/pdf.worker.min.js');
 
 const CSS_PER_PT = 96 / 72;
 
 export async function render(file, viewer, ctx) {
-  if (!pdfjs) throw new Error('PDF engine is missing (run "npm run vendor").');
+  await loadLib('pdf');
+  const pdfjs = window.pdfjsLib;
+  pdfjs.GlobalWorkerOptions.workerSrc = BASE('vendor/pdf.worker.min.js');
   let cancelled = false;
   const task = pdfjs.getDocument({
     data: file.data,

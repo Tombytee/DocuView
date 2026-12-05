@@ -1,7 +1,7 @@
-import { UserError, el, toAB } from '../util.js';
+import { UserError, el, toAB, loadLib } from '../util.js';
 
 export async function render(file, viewer, ctx) {
-  if (!window.ePub) throw new Error('EPUB engine is missing (run "npm run vendor").');
+  await loadLib('epub');
   let book;
   try {
     book = window.ePub(toAB(file.data));
