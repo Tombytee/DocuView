@@ -67,3 +67,8 @@ Files are served straight from disk, the window is shown immediately, V8 code ca
 
 ## Low-end PCs
 On machines with 6 GB RAM or less (or 2 CPU threads or fewer) the app switches on Chromium's low-end device mode, starts with reduced motion, renders PDF pages at a lower pixel density and keeps fewer pages in memory. Nothing to configure.
+
+
+## Automatic updates
+
+Installed (NSIS) builds check GitHub Releases in the background (15 s after start, then every 4 h), download silently, verify the SHA-512 from `latest.yml`, and install when the app is closed. No dialogs; "Check for updates" is in Settings -> About. Portable and dev builds do not auto-update. Release steps: [RELEASING.md](RELEASING.md).

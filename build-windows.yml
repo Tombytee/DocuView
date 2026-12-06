@@ -1,9 +1,10 @@
-name: Build Windows installer
+name: Build Windows files
 
+# Manual: GitHub -> Actions -> "Build Windows files" -> Run workflow.
+# Ye sirf files banata hai (Release par kuch upload nahi karta).
+# Files Actions run page ke neeche "Artifacts" me DocuView-Windows.zip ke roop me milti hain.
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 jobs:
   build:
@@ -13,19 +14,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
+
       - run: npm install
+      - run: npm test
       - run: npm run dist
+
+      - name: Check generated files
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "Building version: $VERSION"
+          ls -la dist
+          for f in "DocuView-Setup-$VERSION.exe" "DocuView-Setup-$VERSION.exe.blockmap" "DocuView-Portable-$VERSION.exe" "latest.yml"; do
+            test -f "dist/$f" || { echo "MISSING: $f"; exit 1; }
+          done
+          grep -q "version: $VERSION" dist/latest.yml || { echo "latest.yml version mismatch"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: DocuView-Windows
           path: |
-            dist/*Setup*.exe
-            dist/*Portable*.exe
-      - name: Attach to release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/*Setup*.exe
-            dist/*Portable*.exe
+            dist/DocuView-Setup-*.exe
+            dist/DocuView-Setup-*.exe.blockmap
+            dist/DocuView-Portable-*.exe
+            dist/latest.yml

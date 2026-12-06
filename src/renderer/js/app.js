@@ -472,6 +472,38 @@ window.addEventListener('drop', (e) => {
 
 api.onOpenPath((p) => openPath(p));
 
+// ---------------------------------------------------------------- automatic updates (UI only; the work happens in the main process)
+$('#app-version').textContent = api.appVersion ? 'v' + api.appVersion : '';
+function updateText(s) {
+  switch (s.status) {
+    case 'checking': return 'Checking for updates…';
+    case 'uptodate': return 'DocuView is up to date.';
+    case 'downloading': return `Downloading version ${s.version || ''} in the background… ${s.percent || 0}%`;
+    case 'ready': return `Version ${s.version} is ready. It installs automatically when you close DocuView.`;
+    case 'error': return "Couldn't check for updates. Please check your internet connection.";
+    case 'unsupported': return 'Automatic updates work in the installed version of DocuView.';
+    default: return 'Updates download automatically and install when you close DocuView.';
+  }
+}
+function renderUpdate(s) {
+  if (!s) return;
+  $('#update-status').textContent = updateText(s);
+  $('#b-check-update').disabled = s.status === 'checking' || s.status === 'downloading';
+}
+api.update.onStatus(renderUpdate);
+api.update.state().then(renderUpdate);
+$('#b-check-update').addEventListener('click', async () => {
+  const s = await api.update.check();
+  renderUpdate(s);
+  if (s.status === 'uptodate') toast('DocuView is up to date.');
+  else if (s.status === 'downloading') toast('Update found. Downloading in the background.');
+  else if (s.status === 'ready') toast('Update is ready. It installs when you close DocuView.');
+  else if (s.status === 'error') toast("Couldn't check for updates right now.");
+  else if (s.status === 'unsupported') toast('Automatic updates work in the installed version.');
+});
+api.update.onInstalled(() => { $('#updated-card').hidden = false; $('#b-updated-ok').focus({ preventScroll: true }); });
+$('#b-updated-ok').addEventListener('click', () => { $('#updated-card').hidden = true; });
+
 // ---------------------------------------------------------------- safety net
 window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));
 window.addEventListener('unhandledrejection', (e) => { console.error('Unhandled rejection', e.reason); });

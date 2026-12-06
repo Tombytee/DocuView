@@ -45,6 +45,25 @@ function writeJson(name, data) {
 const readRecent = () => readJson('recent.json', []);
 const writeRecent = (l) => writeJson('recent.json', l.slice(0, 30));
 
+// ---------- automatic updates (installed build only; portable/dev builds report "unsupported") ----------
+const { createUpdater } = require('./updater');
+function updateLog(msg) {
+  try {
+    const f = userFile('update.log');
+    if (fs.existsSync(f) && fs.statSync(f).size > 200 * 1024) fs.writeFileSync(f, '');
+    fs.appendFileSync(f, `${new Date().toISOString()} ${msg}\n`);
+  } catch { /* ignore */ }
+}
+const updater = createUpdater({
+  app, ipcMain,
+  getWindow: () => win,
+  readJson, writeJson,
+  supported: app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE,
+  announce: app.isPackaged,
+  loadAutoUpdater: () => require('electron-updater').autoUpdater, // loaded lazily: no startup cost
+  log: updateLog,
+});
+
 function fileFromArgv(argv) {
   const args = argv.slice(app.isPackaged ? 1 : 2);
   for (const a of args) {
@@ -71,10 +90,11 @@ function createWindow() {
       sandbox: true,
       spellcheck: false,
       backgroundThrottling: true,
-      additionalArguments: [`--docuview-low-end=${LOW_END ? 1 : 0}`],
+      additionalArguments: [`--docuview-low-end=${LOW_END ? 1 : 0}`, `--docuview-version=${app.getVersion()}`],
       v8CacheOptions: 'bypassHeatCheck', // cache compiled JS from the first run -> faster next start
     },
   });
+  win.webContents.once('did-finish-load', () => updater.announceIfUpdated());
   win.loadURL('app://local/index.html');
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -112,6 +132,7 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
     createWindow();
+    updater.start();
   });
 
   app.on('window-all-closed', () => app.quit());

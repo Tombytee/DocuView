@@ -4,6 +4,13 @@ const on = (channel, cb) => ipcRenderer.on(channel, (_e, ...args) => cb(...args)
 
 contextBridge.exposeInMainWorld('api', {
   lowEnd: process.argv.includes('--docuview-low-end=1'),
+  appVersion: (process.argv.find((a) => a.startsWith('--docuview-version=')) || '').split('=')[1] || '',
+  update: {
+    check: () => ipcRenderer.invoke('update:check'),
+    state: () => ipcRenderer.invoke('update:state'),
+    onStatus: (cb) => on('update:status', cb),
+    onInstalled: (cb) => on('update:installed', cb),
+  },
   openDialog: () => ipcRenderer.invoke('file:dialog'),
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   readDocText: (p) => ipcRenderer.invoke('file:readdoc', p),

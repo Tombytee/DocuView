@@ -10,3 +10,6 @@ UPDATE KAISE KAREIN (repo pehle se bana hua hai)
 
 PURANA VERSION HATAO: Settings -> Apps -> DocuView -> Uninstall, phir naya Setup.exe install karo.
 Agar Start menu mein purana icon dikhe: Task Manager -> Windows Explorer -> Restart.
+
+--- RELEASE ---
+RELEASING.md padho.
