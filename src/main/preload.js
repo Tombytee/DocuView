@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('api', {
     remove: (p) => ipcRenderer.invoke('recent:remove', p),
     clear: () => ipcRenderer.invoke('recent:clear'),
   },
+  setDocOpen: (v) => ipcRenderer.send('ctx:doc', !!v),
+  onMenuCommand: (cb) => on('menu:cmd', cb),
   setFullscreen: (on) => ipcRenderer.send('win:fullscreen', on),
   setTheme: (mode) => ipcRenderer.send('theme:set', mode),
   find: (text, opts) => ipcRenderer.send('find:start', text, opts || {}),

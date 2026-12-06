@@ -1,6 +1,6 @@
 import { el, decodeText, domController } from '../util.js';
 
-const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:">`;
+const CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:"><style>::selection{background:rgba(11,87,208,.28);color:inherit}</style>`;
 
 function inject(src) {
   if (/<head[^>]*>/i.test(src)) return src.replace(/<head[^>]*>/i, (m) => m + CSP);

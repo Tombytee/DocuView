@@ -1,5 +1,5 @@
 const os = require('os');
-const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, protocol, shell, Menu, nativeImage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,7 +16,9 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.setAppUserModelId('com.subham.docuview');
 
 const ROOT = path.join(__dirname, '..', 'renderer');
-const ICON = path.join(__dirname, 'icon.png');
+// Window/taskbar icon: the multi-size .ico (crisp at every DPI); falls back to the PNG.
+const ICON_ICO = app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, '..', '..', 'build', 'icon.ico');
+const ICON = fs.existsSync(ICON_ICO) ? ICON_ICO : path.join(__dirname, 'icon.png');
 const EXTS = [
   'pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'txt', 'rtf', 'odt', 'ods', 'odp', 'csv', 'tsv',
   'md', 'markdown', 'html', 'htm', 'xml', 'epub', 'json', 'log', 'ini', 'yml', 'yaml',
@@ -96,6 +98,7 @@ function createWindow() {
   });
   win.webContents.once('did-finish-load', () => updater.announceIfUpdated());
   win.loadURL('app://local/index.html');
+  win.webContents.on('context-menu', (_e, p) => showContextMenu(p));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.on('render-process-gone', () => { if (win) win.reload(); });
@@ -199,6 +202,48 @@ ipcMain.on('find:start', (_e, text, opts) => {
   if (win && text) win.webContents.findInPage(text, { forward: opts.forward !== false, findNext: !!opts.findNext, matchCase: false });
 });
 ipcMain.on('find:stop', () => { if (win) win.webContents.stopFindInPage('clearSelection'); });
+// ---------- right-click menu (native, works inside documents and embedded frames) ----------
+let docOpen = false;
+ipcMain.on('ctx:doc', (_e, v) => { docOpen = !!v; });
+function showContextMenu(p) {
+  if (!win) return;
+  const sendCmd = (cmd) => win && win.webContents.send('menu:cmd', cmd);
+  const sel = (p.selectionText || '').trim();
+  const t = [];
+  if (p.isEditable) {
+    const f = p.editFlags || {};
+    t.push({ role: 'cut', enabled: !!f.canCut }, { role: 'copy', enabled: !!f.canCopy }, { role: 'paste', enabled: !!f.canPaste },
+      { type: 'separator' }, { role: 'selectAll' });
+  } else {
+    let link = '';
+    try { const u = new URL(p.linkURL || ''); if (['http:', 'https:', 'mailto:'].includes(u.protocol)) link = u.toString(); } catch { /* none */ }
+    if (link) {
+      t.push({ label: 'Open link in browser', click: () => shell.openExternal(link) },
+        { label: 'Copy link address', click: () => clipboard.writeText(link) }, { type: 'separator' });
+    }
+    if (sel || docOpen) t.push({ label: 'Copy', accelerator: 'Ctrl+C', registerAccelerator: false, enabled: !!sel, click: () => clipboard.writeText(sel) });
+    if (docOpen && p.mediaType === 'image') t.push({ label: 'Copy image', click: () => win && win.webContents.copyImageAt(p.x, p.y) });
+    if (docOpen) {
+      t.push({ label: 'Select all', accelerator: 'Ctrl+A', registerAccelerator: false, click: () => {
+        const inner = p.frame && win && p.frame !== win.webContents.mainFrame;
+        if (inner) p.frame.executeJavaScript('document.getSelection().selectAllChildren(document.body)').catch(() => {});
+        else sendCmd('selectAll');
+      } });
+      t.push({ type: 'separator' },
+        { label: 'Find in document', accelerator: 'Ctrl+F', registerAccelerator: false, click: () => sendCmd('find') },
+        { type: 'separator' },
+        { label: 'Zoom in', accelerator: 'Ctrl+Plus', registerAccelerator: false, click: () => sendCmd('zoomIn') },
+        { label: 'Zoom out', accelerator: 'Ctrl+-', registerAccelerator: false, click: () => sendCmd('zoomOut') },
+        { label: 'Fit width', accelerator: 'Ctrl+0', registerAccelerator: false, click: () => sendCmd('fitWidth') });
+    }
+  }
+  if (!t.length) return;
+  try { Menu.buildFromTemplate(t).popup({ window: win }); } catch (err) {
+    // never let a menu problem break the app: retry without keyboard hints
+    try { Menu.buildFromTemplate(t.map(({ accelerator, registerAccelerator, ...rest }) => rest)).popup({ window: win }); } catch { /* ignore */ }
+  }
+}
+
 ipcMain.on('open-external', (_e, url) => {
   try {
     const u = new URL(url);

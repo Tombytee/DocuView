@@ -22,3 +22,7 @@ Download link: `https://github.com/Tombytee/DocuView/releases/latest`
 * Version hamesha pichle se bada. Repo public rahe.
 * Sirf Installer wala install auto-update hota hai (Portable nahi).
 * Unsigned app: SmartScreen warning aa sakti hai.
+
+## Windows "Open with" (v1.2.0+)
+Installer DocuView ko "Open with" me add karta hai (PDF, Word, Excel, PPTX, ODT/ODS/ODP, RTF, CSV, TXT, MD, HTML, EPUB, images...). Default app **zabardasti set nahi hota**:
+file par right-click -> Open with -> Choose another app -> DocuView -> (chaho to) "Always". Portable version me ye registration nahi hota.

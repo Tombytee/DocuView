@@ -1,6 +1,6 @@
 {
   "name": "docuview",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A lightweight, modern document viewer for Windows",
   "main": "src/main/main.js",
   "author": "Subham Kumar Prusty",
@@ -9,7 +9,7 @@
     "vendor": "node scripts/copy-vendor.js",
     "start": "npm run vendor && electron .",
     "dist": "npm run vendor && electron-builder --win nsis portable --x64 --publish never",
-    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs",
+    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs",
     "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always"
   },
   "dependencies": {
@@ -45,48 +45,6 @@
       "target": [
         "nsis",
         "portable"
-      ],
-      "fileAssociations": [
-        {
-          "ext": "pdf",
-          "name": "PDF Document",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "docx",
-          "name": "Word Document",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "xlsx",
-          "name": "Excel Workbook",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "pptx",
-          "name": "PowerPoint Presentation",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "epub",
-          "name": "EPUB Book",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "md",
-          "name": "Markdown Document",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "odt",
-          "name": "OpenDocument Text",
-          "icon": "build/icon.ico"
-        },
-        {
-          "ext": "rtf",
-          "name": "Rich Text Document",
-          "icon": "build/icon.ico"
-        }
       ]
     },
     "nsis": {

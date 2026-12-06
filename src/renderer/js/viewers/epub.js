@@ -13,6 +13,7 @@ export async function render(file, viewer, ctx) {
   const host = el('div', 'epub-host');
   viewer.append(host);
   const rendition = book.renderTo(host, { width: '100%', height: '100%', flow: 'scrolled', manager: 'continuous', spread: 'none' });
+  try { rendition.themes.default({ '::selection': { background: 'rgba(11, 87, 208, .28)' } }); } catch { /* cosmetic only */ }
   await rendition.display();
 
   const total = book.spine.length;

@@ -93,6 +93,7 @@ function showView(name) {
   $('#doc-title').textContent = name === 'doc' && state.file ? state.file.name : 'DocuView';
   if (name === 'home' || name === 'recent') renderRecent();
   if (name === 'doc') viewer.focus({ preventScroll: true });
+  api.setDocOpen(name === 'doc' && !!state.ctrl);
 }
 
 function recentRow(r, card) {
@@ -233,6 +234,7 @@ async function openFile(file) {
     if (kind === 'text' && !EXT_KIND[file.ext]) ctx.notice(`Unknown file type “.${file.ext}” — shown as plain text.`);
     const ctrl = await mod.render(file, viewer, ctx);
     state.ctrl = ctrl;
+    api.setDocOpen(true);
     configureToolbar();
     if (ctrl.zoomable) {
       if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
@@ -242,6 +244,7 @@ async function openFile(file) {
   } catch (err) {
     if (err && err.userFacing) console.info(err.message); else console.error(err);
     state.ctrl = null;
+    api.setDocOpen(false);
     configureToolbar();
     showError(err, file);
   }
@@ -396,6 +399,22 @@ $('#s-motion').addEventListener('change', (e) => { settings.motion = e.target.ch
 $('#shortcut-list').innerHTML = SHORTCUTS.map(([a, k]) => `<div><span>${esc(a)}</span><kbd>${esc(k)}</kbd></div>`).join('');
 $('#format-chips').textContent = 'Supported: ' + CHIPS.join(' · ');
 
+// right-click menu commands (the menu itself is native, built in the main process)
+function selectAllInViewer() {
+  const f = viewer.querySelector('iframe.html-frame');
+  if (f && f.contentDocument && f.contentDocument.body) { f.contentDocument.getSelection().selectAllChildren(f.contentDocument.body); return; }
+  const s = window.getSelection(); s.removeAllRanges();
+  const r = document.createRange(); r.selectNodeContents(viewer); s.addRange(r);
+}
+api.onMenuCommand((cmd) => {
+  if (state.view !== 'doc' || !state.ctrl) return;
+  if (cmd === 'selectAll') selectAllInViewer();
+  else if (cmd === 'find') openFind();
+  else if (state.ctrl.zoomable && cmd === 'zoomIn') zoomStep(1);
+  else if (state.ctrl.zoomable && cmd === 'zoomOut') zoomStep(-1);
+  else if (state.ctrl.zoomable && cmd === 'fitWidth') fit('width');
+});
+
 // Ctrl+wheel zoom
 let wheelAcc = 0, wheelRaf = 0;
 viewer.addEventListener('wheel', (e) => {
@@ -438,6 +457,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (!inDoc) return;
+  if (ctrl && k.toLowerCase() === 'a' && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return handled(), selectAllInViewer();
   if (ctrl && k.toLowerCase() === 'f') return handled(), openFind();
   if (k === 'F3') return handled(), (openFind(), doFind(e.shiftKey ? -1 : 1));
   if (ctrl && (k === '=' || k === '+')) return handled(), zoomStep(1);
