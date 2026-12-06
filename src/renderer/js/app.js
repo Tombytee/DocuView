@@ -472,6 +472,9 @@ window.addEventListener('drop', (e) => {
 
 api.onOpenPath((p) => openPath(p));
 
+// ---------------------------------------------------------------- developer links (opened by the main process; https only)
+document.querySelectorAll('.chip[data-url]').forEach((b) => b.addEventListener('click', () => api.openExternal(b.dataset.url)));
+
 // ---------------------------------------------------------------- automatic updates (UI only; the work happens in the main process)
 $('#app-version').textContent = api.appVersion ? 'v' + api.appVersion : '';
 function updateText(s) {

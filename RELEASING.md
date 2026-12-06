@@ -2,7 +2,7 @@
 
 Aapko sirf **files GitHub par upload + Commit** karni hain. Baaki sab automatic.
 
-## Har release
+## Har release (version Claude package.json me badhata hai)
 1. Claude se naya zip lo, extract karo.
 2. Repo -> **Add file -> Upload files** -> extract kiye folder ke andar ki saari cheezein (aur `.github` folder bhi) drag-drop -> **Commit changes**.
 3. **Actions** tab me "Build and release" chalega (5-8 min). Green tick = ho gaya.
