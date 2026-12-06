@@ -9,7 +9,8 @@
     "vendor": "node scripts/copy-vendor.js",
     "start": "npm run vendor && electron .",
     "dist": "npm run vendor && electron-builder --win nsis portable --x64 --publish never",
-    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs"
+    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs",
+    "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always"
   },
   "dependencies": {
     "word-extractor": "^1.0.4",
