@@ -1,9 +1,16 @@
-name: Build Windows installer
+name: Build and release
 
 on:
   workflow_dispatch:
   push:
     tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -13,11 +20,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
+
       - run: npm install
-      - run: npm run dist
+      - run: npm test
+
+      - name: Build and upload to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build only (manual run)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npm run dist
+
+      - name: Check generated files
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "Version: $VERSION"; ls -la dist
+          for f in "DocuView-Setup-$VERSION.exe" "DocuView-Setup-$VERSION.exe.blockmap" "DocuView-Portable-$VERSION.exe" "latest.yml"; do
+            test -f "dist/$f" || { echo "MISSING: $f"; exit 1; }
+          done
+          grep -q "version: $VERSION" dist/latest.yml || { echo "latest.yml version mismatch"; exit 1; }
+
       - uses: actions/upload-artifact@v4
         with:
           name: DocuView-Windows
           path: |
-            dist/*Setup*.exe
-            dist/*Portable*.exe
+            dist/DocuView-Setup-*.exe
+            dist/DocuView-Setup-*.exe.blockmap
+            dist/DocuView-Portable-*.exe
+            dist/latest.yml
