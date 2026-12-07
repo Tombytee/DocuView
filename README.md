@@ -8,6 +8,7 @@
 Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all locally, nothing is uploaded.
 
 [![Download](https://img.shields.io/badge/Download-latest%20release-0b57d0?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Tombytee/DocuView/releases/latest)
+[![Website](https://img.shields.io/badge/Website-tombytee.github.io%2FDocuView-1e8e3e?style=for-the-badge)](https://tombytee.github.io/DocuView/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](#license)
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0b57d0?style=for-the-badge&logo=windows&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-33-47848f?style=for-the-badge&logo=electron&logoColor=white)
