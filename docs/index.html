@@ -16,6 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('dv-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DocuView","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11","description":"A fast, private, Material 3 document viewer for Windows that opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Subham Kumar Prusty"},"url":"https://tombytee.github.io/DocuView/","downloadUrl":"https://github.com/Tombytee/DocuView/releases/latest"}</script>
+<noscript><style>.skeleton{color:inherit!important;background:none!important;animation:none!important}</style></noscript>
 <style>
 /* Direction: a document viewer's own vocabulary. Ruled-paper grid, the app's real text-selection highlight as the hero gesture, Material 3 blue on blue-tinted neutrals, mono for version data. */
 :root {
@@ -257,6 +259,141 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: cent
 footer nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 footer a { color: var(--muted); }
 
+/* ---------- v2: progress, menu, back-to-top ---------- */
+.progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 70; background: var(--pri); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.links a.on { background: var(--pri-soft); color: var(--pri); }
+.menu-btn { display: none; }
+.mnav { position: absolute; left: 0; right: 0; top: 100%; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 20px 18px; display: grid; gap: 2px; box-shadow: var(--shadow); }
+.mnav[hidden] { display: none; }
+.mnav a { padding: 13px 14px; border-radius: 14px; color: var(--ink); font-weight: 600; }
+.mnav a:hover { background: var(--surface2); text-decoration: none; }
+.totop { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 48px; height: 48px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--pri); display: grid; place-items: center; box-shadow: var(--shadow); opacity: 0; transform: translateY(12px); pointer-events: none; transition: opacity .2s, transform .2s; z-index: 40; }
+.totop.show { opacity: 1; transform: none; pointer-events: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* ---------- v2: interactive demo ---------- */
+.app { max-width: 1040px; margin-inline: auto; }
+.app .bar .ctl { margin-left: 0; }
+.live { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font: 600 12px var(--font-body); color: var(--good); padding-right: 6px; }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); animation: ping 2.4s infinite; }
+.app-body { display: flex; height: 540px; background: var(--bg); position: relative; }
+.rail { width: 84px; flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 8px; background: var(--surface2); border-right: 1px solid var(--line); }
+.rb { border: 0; background: transparent; border-radius: 16px; padding: 10px 4px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 600 12px var(--font-body); color: var(--muted); transition: background .15s, color .15s; }
+.rb:hover { background: var(--line); }
+.rb[aria-current="true"] { background: var(--pri-soft); color: var(--pri); }
+.views { flex: 1; min-width: 0; display: flex; }
+.view { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; }
+.view[hidden] { display: none; }
+.tb { display: flex; align-items: center; gap: 10px; padding: 10px 14px; flex-wrap: wrap; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tgrp { display: flex; align-items: center; gap: 2px; background: var(--surface2); border-radius: 999px; padding: 3px; }
+.tgrp button, .find button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; display: grid; place-items: center; color: var(--ink); transition: background .15s; }
+.tgrp button:hover, .find button:hover { background: var(--line); }
+.tgrp .mono { min-width: 50px; text-align: center; font-size: 13px; }
+.find { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 4px; background: var(--surface2); border-radius: 999px; padding: 0 4px 0 12px; height: 40px; border: 1px solid transparent; color: var(--muted); }
+.find:focus-within { border-color: var(--pri); }
+.find input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 14.5px; color: var(--ink); outline: none; height: 100%; }
+.find .mono { font-size: 12px; white-space: nowrap; }
+.find button { width: 30px; height: 30px; }
+.open { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--pri); color: var(--pri-ink); font-weight: 600; font-size: 14.5px; }
+.open:hover { filter: brightness(1.08); }
+.area { flex: 1; overflow: auto; background: var(--bg2); padding: 20px; scrollbar-width: thin; }
+.pg-wrap { position: relative; margin: 0 auto; }
+.page { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(var(--z, 1) * 560px); background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 8px 24px -8px rgba(0,0,0,.2); border-radius: 2px; padding: 3.2em 3.4em; font-size: calc(var(--z, 1) * 15px); line-height: 1.55; user-select: text; }
+.page.img { padding: 0; }
+.page h3 { font: 700 1.9em/1.15 var(--font-display); color: var(--pri); text-align: center; margin: 0 0 .2em; }
+.page h4 { font: 700 1.15em/1.2 var(--font-display); margin: 1.2em 0 .3em; letter-spacing: -.01em; }
+.page p { margin: 0 0 1em; }
+.page .c { text-align: center; } .page .mut { color: var(--muted); } .page .r { text-align: right; }
+.page table { border-collapse: collapse; margin: 1.2em 0; }
+.page .tw { overflow: auto; }
+.page .tw table { margin: 0; }
+.page td, .page th { border: 1px solid var(--line); padding: .45em .8em; text-align: left; }
+.page th { background: var(--surface2); }
+.page .txt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: inherit; }
+.page img { width: 100%; height: auto; display: block; }
+.page ul, .page ol { padding-left: 1.4em; margin: 0 0 1em; }
+.page code { font-family: var(--font-mono); font-size: .9em; background: var(--surface2); padding: .05em .3em; border-radius: 4px; }
+mark.hit { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 3px; }
+mark.hit.cur { background: var(--warn); color: #111; }
+.sv { padding: 22px; display: grid; gap: 12px; align-content: start; overflow: auto; flex: 1; }
+.sv h4 { margin: 0 0 4px; font: 700 13px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--pri); }
+.srow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; }
+.srow small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; }
+.swt { width: 52px; height: 30px; border-radius: 99px; border: 2px solid var(--muted); background: transparent; position: relative; flex: none; transition: background .15s, border-color .15s; padding: 0; }
+.swt::after { content: ""; position: absolute; top: 50%; left: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transform: translateY(-50%); transition: left .18s, width .18s, height .18s, background .15s; }
+.swt[aria-checked="true"] { background: var(--pri); border-color: var(--pri); }
+.swt[aria-checked="true"]::after { left: 25px; width: 20px; height: 20px; background: var(--pri-ink); }
+.ctxm { position: absolute; z-index: 20; min-width: 210px; padding: 6px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.ctxm[hidden] { display: none; }
+.ctxm button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 12px; border: 0; background: transparent; border-radius: 9px; font-size: 14.5px; text-align: left; color: var(--ink); }
+.ctxm button:hover:not(:disabled), .ctxm button:focus-visible { background: var(--pri-soft); color: var(--pri); outline: none; }
+.ctxm button:disabled { opacity: .45; cursor: default; }
+.ctxm kbd { margin-left: auto; font-size: 11.5px; }
+.ctxm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+.dropveil { position: absolute; inset: 0; display: none; place-items: center; background: color-mix(in srgb, var(--pri) 18%, transparent); border: 3px dashed var(--pri); font: 700 1.4rem var(--font-display); color: var(--pri); z-index: 15; pointer-events: none; }
+.app.drop .dropveil { display: grid; }
+.samples { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; margin-top: 24px; color: var(--muted); font-size: 14.5px; }
+.samples button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 8px 16px; font-weight: 600; font-size: 14px; color: var(--muted); transition: background .15s, color .15s; }
+.samples button:hover { background: var(--surface2); }
+.samples button[aria-pressed="true"] { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); }
+.hint { width: 100%; text-align: center; font-size: 13.5px; color: var(--muted); }
+
+/* ---------- v2: stats, spotlight, open-with ---------- */
+.tight { padding-top: 56px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px 22px; display: flex; flex-direction: column; gap: 2px; }
+.stat[hidden] { display: none; }
+.stat b { font: 800 clamp(1.8rem, 4vw, 2.6rem)/1.1 var(--font-display); letter-spacing: -.03em; }
+.stat span { color: var(--muted); font-size: 14.5px; }
+.card { position: relative; overflow: hidden; }
+.card::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--pri) 13%, transparent), transparent 60%); }
+@media (hover: hover) { .card:hover::before { opacity: 1; } }
+.card > * { position: relative; }
+.ow { margin-top: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface2); padding: 6px; display: grid; gap: 2px; font-size: 14.5px; max-width: 340px; }
+.ow div { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; color: var(--muted); }
+.ow div.me { background: var(--pri-soft); color: var(--ink); font-weight: 600; }
+.ow img { width: 22px; height: 22px; border-radius: 6px; }
+.ow .ph { width: 22px; height: 22px; border-radius: 6px; background: var(--line); }
+.ow em { margin-left: auto; font: 500 11.5px var(--font-mono); color: var(--pri); font-style: normal; }
+.pane .window { cursor: zoom-in; }
+dialog#lb { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 94vh; overflow: visible; }
+dialog#lb::backdrop { background: rgba(8, 12, 22, .78); backdrop-filter: blur(4px); }
+dialog#lb img { max-width: 96vw; max-height: 88vh; width: auto; height: auto; border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height: 42px; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); display: grid; place-items: center; }
+
+/* ---------- v2: compare, timeline, faq, final CTA ---------- */
+.cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+.cmp th, .cmp td { padding: 16px 20px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 15.5px; }
+.cmp tr:last-child th, .cmp tr:last-child td { border-bottom: 0; }
+.cmp thead th { font: 700 1.05rem var(--font-display); background: var(--surface2); }
+.cmp thead em { font: 500 11.5px var(--font-mono); font-style: normal; background: var(--pri); color: var(--pri-ink); padding: 3px 9px; border-radius: 99px; margin-left: 8px; vertical-align: 2px; }
+.cmp tbody th { font-weight: 500; color: var(--muted); width: 38%; }
+.cmp .y { color: var(--good); display: inline-flex; gap: 8px; align-items: center; font-weight: 600; }
+.cmp .n { color: var(--muted); display: inline-flex; gap: 8px; align-items: center; }
+.cmp .i { width: 18px; height: 18px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tl { position: relative; display: grid; gap: 12px; padding-left: 30px; }
+.tl::before { content: ""; position: absolute; left: 9px; top: 12px; bottom: 12px; width: 2px; background: var(--line); }
+.tl details.rel { position: relative; }
+.tl details.rel::before { content: ""; position: absolute; left: -27px; top: 19px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--pri); }
+.tl details.rel:first-child::before { background: var(--pri); box-shadow: 0 0 0 5px var(--pri-soft); }
+.faq { display: grid; gap: 10px; max-width: 820px; }
+.faq details { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 0 22px; transition: border-color .15s; }
+.faq details[open] { border-color: color-mix(in srgb, var(--pri) 40%, var(--line)); }
+.faq summary { list-style: none; cursor: pointer; padding: 18px 0; font-weight: 600; font-size: 1.05rem; display: flex; gap: 14px; align-items: center; justify-content: space-between; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary .i { transition: transform .2s; color: var(--pri); }
+.faq details[open] summary .i { transform: rotate(45deg); }
+.faq details p { color: var(--muted); padding: 0 0 20px; font-size: 1rem; }
+.final { padding-top: 112px; }
+.cta-band { background: var(--pri); color: var(--pri-ink); border-radius: 36px; padding: clamp(32px, 6vw, 72px) clamp(20px, 5vw, 48px); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 20px; position: relative; overflow: hidden; isolation: isolate; }
+.cta-band::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(600px circle at 20% 0%, rgba(255,255,255,.22), transparent 60%), repeating-linear-gradient(0deg, transparent 0 43px, rgba(255,255,255,.08) 43px 44px); }
+.cta-band h2 { font-size: clamp(2rem, 5vw, 3.6rem); max-width: 16ch; }
+.cta-band p { opacity: .88; max-width: 46ch; font-size: 1.1rem; }
+.cta-band img { width: 64px; height: 64px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.btn.inv { background: var(--pri-ink); color: var(--pri); }
+.btn.inv:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -8px rgba(0,0,0,.4); }
+
 /* ---------- reveal ---------- */
 .pre { opacity: 0; transform: translateY(22px); }
 .reveal { transition: opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
@@ -291,6 +428,33 @@ footer a { color: var(--muted); }
   .bar { height: 32px; font-size: 12px; }
   footer .wrap { flex-direction: column; align-items: flex-start; }
 }
+@media (max-width: 960px) { .menu-btn { display: grid; } }
+@media (min-width: 961px) { .mnav { display: none !important; } }
+@media (max-width: 640px) {
+  .app-body { flex-direction: column; height: 520px; }
+  .rail { width: auto; flex-direction: row; padding: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .rb { flex-direction: row; padding: 8px 14px; gap: 8px; }
+  .tb { padding: 8px 10px; gap: 8px; }
+  .open { padding: 0; width: 40px; justify-content: center; }
+  .open span { display: none; }
+  .area { padding: 12px; }
+  .live span { display: none; }
+  .cmp th, .cmp td { padding: 12px; font-size: 14px; }
+  .cmp { table-layout: fixed; }
+  .cmp th, .cmp td { overflow-wrap: anywhere; }
+  .cmp tbody th { width: 34%; }
+  .cmp .y, .cmp .n { align-items: flex-start; gap: 6px; }
+  .cmp .i { margin-top: 2px; }
+  .cta-band .btn { white-space: normal; height: auto; min-height: 50px; padding-block: 10px; text-align: center; flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+  .cmp thead em { display: block; margin: 4px 0 0; width: fit-content; }
+  .sv { padding: 14px; }
+  .final { padding-top: 80px; }
+  .cta-band { border-radius: 28px; }
+}
+@media (max-width: 560px) {
+  .nav .btn.sm .t { display: none; }
+  .nav .btn.sm { width: 42px; padding: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   h1.title .sel { background-size: 100% 100%; }
@@ -318,19 +482,35 @@ footer a { color: var(--muted); }
     <symbol id="i-win" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
     <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.4-1.9-.5-1.2.2-2.6 1.6-2.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></symbol>
+    <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 3.5v5h-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
   </defs>
 </svg>
 
+<div class="progress" id="progress" aria-hidden="true"></div>
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="DocuView home"><img src="assets/icon.png" alt="" width="34" height="34">DocuView</a>
     <nav class="links" aria-label="Sections">
-      <a href="#features">Features</a><a href="#preview">Preview</a><a href="#formats">Formats</a><a href="#download">Download</a><a href="#developer">Developer</a>
+      <a href="#features">Features</a><a href="#preview">Preview</a><a href="#formats">Formats</a><a href="#download">Download</a><a href="#faq">FAQ</a><a href="#developer">Developer</a>
     </nav>
     <span class="grow"></span>
     <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch colour theme" title="Switch theme"><svg class="i" id="theme-icon"><use href="#i-moon"/></svg></button>
-    <a class="btn pri sm dl-link" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download <span class="mono v-nav"></span></a>
+    <a class="btn pri sm dl-link" href="https://github.com/Tombytee/DocuView/releases/latest" aria-label="Download DocuView"><svg class="i"><use href="#i-down"/></svg><span class="t">Download</span> <span class="mono v-nav"></span></a>
+    <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mnav"><svg class="i"><use href="#i-menu"/></svg></button>
   </div>
+  <nav class="mnav" id="mnav" aria-label="Mobile sections" hidden>
+    <a href="#features">Features</a><a href="#preview">Preview</a><a href="#formats">Formats</a><a href="#download">Download</a><a href="#faq">FAQ</a><a href="#developer">Developer</a>
+  </nav>
 </header>
 
 <main id="top">
@@ -343,7 +523,7 @@ footer a { color: var(--muted); }
       <p class="lede">DocuView opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images in a clean Material 3 window. It starts fast, stays private on your PC, and updates itself in the background.</p>
       <div class="cta">
         <a class="btn pri dl-link" id="hero-dl" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for Windows <small class="v-btn"></small></a>
-        <a class="btn ghost" href="#preview">See it in action</a>
+        <a class="btn ghost" href="#stage">Try it live</a>
       </div>
       <div class="fine">
         <span><svg class="i"><use href="#i-check"/></svg>31 file types</span>
@@ -354,19 +534,73 @@ footer a { color: var(--muted); }
 
     <div class="stage" id="stage">
       <span class="chipfloat" style="--c:#d93025;left:-1.5%;top:14%;animation-delay:-1s"><i></i>PDF</span>
-      <span class="chipfloat" style="--c:#1a73e8;right:-1.5%;top:8%;animation-delay:-3s"><i></i>DOCX</span>
-      <span class="chipfloat" style="--c:#188038;left:-2.5%;bottom:22%;animation-delay:-2s"><i></i>XLSX</span>
-      <span class="chipfloat" style="--c:#e8710a;right:-2%;bottom:30%;animation-delay:-4.5s"><i></i>PPTX</span>
-      <span class="chipfloat" style="--c:#9334e6;right:6%;bottom:-3%;animation-delay:-5s"><i></i>EPUB</span>
-      <div class="window" id="hero-window">
-        <div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">DocuView<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
-        <img class="shot t-light" src="assets/home-light.webp" width="1400" height="853" alt="DocuView home screen with the open-a-document drop zone" fetchpriority="high">
-        <img class="shot t-dark" src="assets/home-dark.webp" width="1400" height="853" alt="DocuView home screen in dark theme" fetchpriority="high">
+      <span class="chipfloat" style="--c:#1a73e8;right:-1.5%;top:-5%;animation-delay:-3s"><i></i>DOCX</span>
+      <span class="chipfloat" style="--c:#188038;left:-2.5%;top:46%;animation-delay:-2s"><i></i>XLSX</span>
+      <span class="chipfloat" style="--c:#e8710a;right:-2%;top:38%;animation-delay:-4.5s"><i></i>PPTX</span>
+      <span class="chipfloat" style="--c:#9334e6;right:-1%;top:62%;animation-delay:-5s"><i></i>EPUB</span>
+      <div class="window app" id="app" role="group" aria-label="Interactive DocuView demo">
+        <div class="bar"><img src="assets/icon.png" alt="" width="16" height="16"><span id="app-title">Invoice 1042.rtf</span><span class="live"><i></i><span>Live demo</span></span><span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
+        <div class="app-body">
+          <nav class="rail" aria-label="Demo sections">
+            <button class="rb" type="button" data-view="viewer" aria-current="true"><svg class="i"><use href="#i-files"/></svg>Viewer</button>
+            <button class="rb" type="button" data-view="settings"><svg class="i"><use href="#i-sliders"/></svg>Settings</button>
+          </nav>
+          <div class="views">
+            <section class="view" id="v-viewer" aria-label="Viewer">
+              <div class="tb">
+                <div class="tgrp" role="group" aria-label="Zoom and rotate">
+                  <button type="button" id="z-out" aria-label="Zoom out" title="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+                  <span class="mono" id="z-val" aria-live="polite">100%</span>
+                  <button type="button" id="z-in" aria-label="Zoom in" title="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+                  <button type="button" id="z-fit" aria-label="Fit width" title="Fit width"><svg class="i"><use href="#i-fit"/></svg></button>
+                  <button type="button" id="rot" aria-label="Rotate" title="Rotate"><svg class="i"><use href="#i-rot"/></svg></button>
+                </div>
+                <label class="find"><svg class="i"><use href="#i-search"/></svg><input id="find" type="search" placeholder="Find in document" autocomplete="off" spellcheck="false" aria-label="Find in document"><span class="mono" id="find-n" aria-live="polite"></span><button type="button" id="f-prev" aria-label="Previous match"><svg class="i"><use href="#i-up"/></svg></button><button type="button" id="f-next" aria-label="Next match"><svg class="i" style="transform:rotate(180deg)"><use href="#i-up"/></svg></button></label>
+                <button class="open" type="button" id="open-btn" aria-label="Open a file"><svg class="i"><use href="#i-folder"/></svg><span>Open</span></button>
+                <input type="file" id="file" hidden accept=".txt,.md,.markdown,.csv,.tsv,.json,.log,.ini,.xml,.yml,.yaml,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.bmp,.svg">
+              </div>
+              <div class="area" id="area" tabindex="0" aria-label="Document preview"><div class="pg-wrap" id="pgw"><article class="page" id="page"></article></div></div>
+            </section>
+            <section class="view sv" id="v-settings" aria-label="Settings" hidden>
+              <h4>Appearance</h4>
+              <div class="srow"><span>Dark theme<small>Soft charcoal, not pure black. Changes this whole page.</small></span><button class="swt" type="button" role="switch" id="sw-dark" aria-checked="false" aria-label="Dark theme"></button></div>
+              <div class="srow"><span>Fit width by default<small>New documents open to the width of the window.</small></span><button class="swt" type="button" role="switch" id="sw-fit" aria-checked="false" aria-label="Fit width by default"></button></div>
+              <h4>Updates</h4>
+              <div class="srow"><span>Check for updates<small id="chk-st">Updates download in the background and install when you close the app.</small></span><button class="open" type="button" id="chk"><span style="display:inline">Check</span></button></div>
+            </section>
+          </div>
+          <div class="dropveil" aria-hidden="true">Drop to open</div>
+        </div>
+        <div class="ctxm" id="ctx" role="menu" aria-label="Document menu" hidden>
+          <button type="button" role="menuitem" data-a="copy"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span><kbd>Ctrl+C</kbd></button>
+          <button type="button" role="menuitem" data-a="all"><svg class="i"><use href="#i-files"/></svg><span>Select all</span><kbd>Ctrl+A</kbd></button>
+          <button type="button" role="menuitem" data-a="find"><svg class="i"><use href="#i-search"/></svg><span>Find selection</span></button>
+        </div>
+      </div>
+      <div class="samples" id="samples">
+        <span>Try a sample:</span>
+        <button type="button" data-s="invoice" aria-pressed="true">Invoice</button>
+        <button type="button" data-s="notes" aria-pressed="false">Meeting notes</button>
+        <button type="button" data-s="budget" aria-pressed="false">Budget (CSV)</button>
+        <p class="hint">Zoom, rotate, search, right-click the page, or drag in your own .txt, .md, .csv or image. It stays in your browser. Nothing is uploaded.</p>
       </div>
     </div>
   </div>
   <div class="ticker" aria-hidden="true"><div class="track" id="track"></div></div>
 </div>
+
+<section class="tight" id="stats-sec" aria-label="DocuView at a glance">
+  <div class="wrap">
+    <div class="stats reveal" id="stats">
+      <div class="stat"><b class="mono" id="st-ver">&#8212;</b><span>Latest version</span></div>
+      <div class="stat" id="st-rel" hidden><b id="st-rel-n">0</b><span>Releases published</span></div>
+      <div class="stat" id="st-dl" hidden><b>0</b><span>Downloads</span></div>
+      <div class="stat" id="st-star" hidden><b>0</b><span>GitHub stars</span></div>
+      <div class="stat"><b>31</b><span>File types</span></div>
+      <div class="stat"><b>0</b><span>Files uploaded, ever</span></div>
+    </div>
+  </div>
+</section>
 
 <!-- ================= FEATURES ================= -->
 <section id="features">
@@ -430,6 +664,12 @@ footer a { color: var(--muted); }
           <li><svg class="i"><use href="#i-check"/></svg>Double-click, drag and drop, or Open with</li>
           <li><svg class="i"><use href="#i-check"/></svg>Sharp icon at every size, installer and portable build</li>
         </ul>
+        <div class="ow" aria-label="Open with menu, illustrated">
+          <div><span class="ph"></span>Notepad</div>
+          <div><span class="ph"></span>Your browser</div>
+          <div class="me"><img src="assets/icon.png" alt="" width="22" height="22">DocuView<em>Open with</em></div>
+        </div>
+
       </article>
       <article class="card s3 reveal">
         <span class="ico"><svg class="i"><use href="#i-palette"/></svg></span>
@@ -450,7 +690,7 @@ footer a { color: var(--muted); }
     <div class="head reveal">
       <span class="eyebrow">Preview</span>
       <h2>A calm window for every file.</h2>
-      <p>Pick a view. Screens follow your theme.</p>
+      <p>Real screenshots of the app. Pick a view, then click a screen to enlarge it.</p>
     </div>
     <div class="tabs reveal" role="tablist" aria-label="App screens">
       <button role="tab" aria-selected="true" data-pane="home" id="tab-home" aria-controls="pane-home">Home</button>
@@ -461,22 +701,22 @@ footer a { color: var(--muted); }
     <div class="reveal">
       <div class="pane" id="pane-home" role="tabpanel" aria-labelledby="tab-home">
         <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">DocuView<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
-          <img class="shot t-light" loading="lazy" src="assets/home-light.webp" width="1400" height="853" alt="Home screen"><img class="shot t-dark" loading="lazy" src="assets/home-dark.webp" width="1400" height="853" alt="Home screen, dark theme"></div>
+          <img class="shot t-light" loading="lazy" src="assets/home-light.webp" width="1600" height="975" alt="Home screen"><img class="shot t-dark" loading="lazy" src="assets/home-dark.webp" width="1600" height="975" alt="Home screen, dark theme"></div>
         <p class="caption">Drop a file anywhere in the window, or press Ctrl+O. Recent files are one click away.</p>
       </div>
       <div class="pane" id="pane-sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
-        <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">sales.csv<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
-          <img class="shot t-light" loading="lazy" src="assets/sheet-light.webp" width="1400" height="853" alt="Spreadsheet with search"><img class="shot t-dark" loading="lazy" src="assets/sheet-dark.webp" width="1400" height="853" alt="Spreadsheet with search, dark theme"></div>
+        <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">Budget 2026.csv<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
+          <img class="shot t-light" loading="lazy" src="assets/sheet-light.webp" width="1600" height="975" alt="Spreadsheet with search"><img class="shot t-dark" loading="lazy" src="assets/sheet-dark.webp" width="1600" height="975" alt="Spreadsheet with search, dark theme"></div>
         <p class="caption">Sheets, merged cells and big tables load in chunks. Find works across the document.</p>
       </div>
       <div class="pane" id="pane-document" role="tabpanel" aria-labelledby="tab-document" hidden>
-        <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">notes.txt<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
-          <img class="shot t-light" loading="lazy" src="assets/document-light.webp" width="1400" height="853" alt="Reading a document"><img class="shot t-dark" loading="lazy" src="assets/document-dark.webp" width="1400" height="853" alt="Reading a document, dark theme"></div>
+        <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">Invoice 1042.rtf<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
+          <img class="shot t-light" loading="lazy" src="assets/document-light.webp" width="1600" height="975" alt="Reading a document"><img class="shot t-dark" loading="lazy" src="assets/document-dark.webp" width="1600" height="975" alt="Reading a document, dark theme"></div>
         <p class="caption">Zoom, fit, rotate and page navigation sit in one slim toolbar.</p>
       </div>
       <div class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
         <div class="window"><div class="bar"><img src="assets/icon.png" alt="" width="16" height="16">DocuView<span class="ctl" aria-hidden="true"><i>&#8212;</i><i>&#9633;</i><i>&#10005;</i></span></div>
-          <img class="shot t-light" loading="lazy" src="assets/settings-light.webp" width="1400" height="853" alt="Settings"><img class="shot t-dark" loading="lazy" src="assets/settings-dark.webp" width="1400" height="853" alt="Settings, dark theme"></div>
+          <img class="shot t-light" loading="lazy" src="assets/settings-light.webp" width="1600" height="975" alt="Settings"><img class="shot t-dark" loading="lazy" src="assets/settings-dark.webp" width="1600" height="975" alt="Settings, dark theme"></div>
         <p class="caption">Theme, default zoom, motion and a one-click update check.</p>
       </div>
     </div>
@@ -493,6 +733,26 @@ footer a { color: var(--muted); }
     </div>
     <div class="fgrid" id="fgrid"></div>
     <p class="note reveal">Legacy <span class="mono">.ppt</span> is not supported. Save it as <span class="mono">.pptx</span> first. Unreadable or damaged files show a clear message instead of crashing.</p>
+  </div>
+</section>
+
+<!-- ================= INSTALLER VS PORTABLE ================= -->
+<section id="compare">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="eyebrow">Which one?</span>
+      <h2>Installer or portable.</h2>
+      <p>Same app, same speed. Pick how it lives on your PC.</p>
+    </div>
+    <table class="cmp reveal">
+      <thead><tr><th scope="col"><span class="sr">Feature</span></th><th scope="col">Installer<em>Recommended</em></th><th scope="col">Portable</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Updates itself in the background</th><td><span class="y"><svg class="i"><use href="#i-check"/></svg>Yes<span class="sr"> (supported)</span></span></td><td><span class="n"><svg class="i"><use href="#i-x"/></svg>No, download the new file<span class="sr"> (not supported)</span></span></td></tr>
+        <tr><th scope="row">Appears in Open with</th><td><span class="y"><svg class="i"><use href="#i-check"/></svg>Yes, for every supported type</span></td><td><span class="n"><svg class="i"><use href="#i-x"/></svg>Not added automatically</span></td></tr>
+        <tr><th scope="row">Needs an install step</th><td>Yes, but no admin rights</td><td>No, just run it</td></tr>
+        <tr><th scope="row">Best for</th><td>Your own PC</td><td>USB drives and shared PCs</td></tr>
+      </tbody>
+    </table>
   </div>
 </section>
 
@@ -533,7 +793,26 @@ footer a { color: var(--muted); }
     </div>
     <div class="hist" id="hist" hidden>
       <h3>Version history</h3>
-      <div id="hist-list" style="display:grid;gap:10px"></div>
+      <div id="hist-list" class="tl"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section id="faq">
+  <div class="wrap">
+    <div class="head reveal">
+      <span class="eyebrow">FAQ</span>
+      <h2>Quick answers.</h2>
+    </div>
+    <div class="faq reveal">
+      <details name="faq"><summary>Is DocuView free?<svg class="i"><use href="#i-plus"/></svg></summary><p>Yes. It is free and open source under the MIT license. The source code is on GitHub.</p></details>
+      <details name="faq"><summary>Are my files uploaded anywhere?<svg class="i"><use href="#i-plus"/></svg></summary><p>No. Files open locally on your PC. Scripts and remote images inside documents are blocked, and the app window runs sandboxed with a strict content policy.</p></details>
+      <details name="faq"><summary>Windows shows a SmartScreen warning. Is that normal?<svg class="i"><use href="#i-plus"/></svg></summary><p>Yes. DocuView is not code-signed yet, so Windows shows an unknown publisher warning for new apps. Choose <b>More info</b>, then <b>Run anyway</b>. You can read the source code or build it yourself on GitHub if you prefer.</p></details>
+      <details name="faq"><summary>How do updates work?<svg class="i"><use href="#i-plus"/></svg></summary><p>The installer version checks GitHub for new releases, downloads them in the background and installs them when you close the app. The portable version does not update itself, so download the new file when you want it.</p></details>
+      <details name="faq"><summary>Will it take over my default apps?<svg class="i"><use href="#i-plus"/></svg></summary><p>Never. DocuView only appears in <b>Open with</b>. You decide if it becomes the default app for any file type.</p></details>
+      <details name="faq"><summary>Can it open old .ppt or protected files?<svg class="i"><use href="#i-plus"/></svg></summary><p>Legacy <span class="mono">.ppt</span> is not supported, so save it as <span class="mono">.pptx</span> first. DRM-protected books cannot be opened. Password-protected PDFs ask for the password. Damaged files show a clear message instead of crashing.</p></details>
+      <details name="faq"><summary>Which Windows versions are supported?<svg class="i"><use href="#i-plus"/></svg></summary><p>Windows 10 and 11.</p></details>
     </div>
   </div>
 </section>
@@ -577,6 +856,16 @@ footer a { color: var(--muted); }
     </div>
   </div>
 </section>
+<section class="final" aria-label="Download DocuView">
+  <div class="wrap">
+    <div class="cta-band reveal">
+      <img src="assets/icon.png" alt="" width="64" height="64">
+      <h2>Your next file opens in a second.</h2>
+      <p>Free, private and always up to date. Get the latest DocuView for Windows.</p>
+      <a class="btn inv dl-link" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for Windows <small class="v-btn"></small></a>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer>
@@ -589,6 +878,9 @@ footer a { color: var(--muted); }
     </nav>
   </div>
 </footer>
+
+<button class="totop" id="totop" type="button" aria-label="Back to top"><svg class="i"><use href="#i-up"/></svg></button>
+<dialog id="lb" aria-label="Screenshot preview"><button type="button" id="lb-x" aria-label="Close preview"><svg class="i"><use href="#i-x"/></svg></button><img id="lb-img" alt=""></dialog>
 
 <script>
 (function () {
@@ -613,16 +905,38 @@ footer a { color: var(--muted); }
     $('#theme-icon use').setAttribute('href', d ? '#i-sun' : '#i-moon');
     $$('.sw button').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.set === 'dark') === d)); });
     var m = $('meta[name="theme-color"]'); if (m) m.content = d ? '#202328' : '#0b57d0';
+    var ds = $('#sw-dark'); if (ds) ds.setAttribute('aria-checked', String(d));
   }
-  function setTheme(t) { root.setAttribute('data-theme', t); store(null, ['dv-theme', t]); syncTheme(); }
-  $('#theme-toggle').addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark'); });
-  $$('.sw button').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.set); }); });
+  function applyTheme(t) { root.setAttribute('data-theme', t); store(null, ['dv-theme', t]); syncTheme(); }
+  function setTheme(t, el) {
+    if (document.startViewTransition && !reduce && el && el.getBoundingClientRect) {
+      var b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+      var r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+      try {
+        var vt = document.startViewTransition(function () { applyTheme(t); });
+        vt.ready.then(function () {
+          root.animate({ clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 600, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' });
+        }).catch(function () { /* ignore */ });
+        return;
+      } catch (e) { /* fall through */ }
+    }
+    applyTheme(t);
+  }
+  $('#theme-toggle').addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark', this); });
+  $$('.sw button').forEach(function (b) { b.addEventListener('click', function () { setTheme(b.dataset.set, b); }); });
   syncTheme();
   if (window.matchMedia) { try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme); } catch (e) { /* old browser */ } }
 
   /* ---------- nav shadow, year ---------- */
   var nav = $('#nav');
-  function onScroll() { nav.classList.toggle('stuck', window.scrollY > 8); }
+  var prog = $('#progress'), totop = $('#totop');
+  function onScroll() {
+    var y = window.scrollY, h = document.documentElement.scrollHeight - window.innerHeight;
+    nav.classList.toggle('stuck', y > 8);
+    prog.style.transform = 'scaleX(' + (h > 0 ? Math.min(1, y / h) : 0).toFixed(4) + ')';
+    totop.classList.toggle('show', y > 900);
+    if (y < 300) $$('.links a.on').forEach(function (a) { a.classList.remove('on'); });
+  }
   window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
   $('#yr').textContent = new Date().getFullYear();
 
@@ -644,16 +958,6 @@ footer a { color: var(--muted); }
   var all = []; FORMATS.forEach(function (f) { f[1].forEach(function (e) { all.push('.' + e); }); });
   var tr = all.concat(all).map(function (e) { return '<span>' + e + '</span>'; }).join('');
   $('#track').innerHTML = tr;
-
-  /* ---------- hero tilt ---------- */
-  var stage = $('#stage'), win = $('#hero-window');
-  if (!reduce && window.matchMedia && matchMedia('(hover: hover)').matches) {
-    stage.addEventListener('pointermove', function (e) {
-      var r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      win.style.transform = 'rotateY(' + (x * 5).toFixed(2) + 'deg) rotateX(' + (-y * 4).toFixed(2) + 'deg)';
-    });
-    stage.addEventListener('pointerleave', function () { win.style.transform = ''; });
-  }
 
   /* ---------- showcase tabs ---------- */
   var tabs = $$('.tabs [role="tab"]');
@@ -730,8 +1034,9 @@ footer a { color: var(--muted); }
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return s;
   }
-  function mdSection(body) {
+  function mdSection(body, whole) {
     var text = String(body || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, '');
+    if (whole) return text.trim();
     var lines = text.split('\n'), out = [], start = -1, i;
     for (i = 0; i < lines.length; i++) { if (/^#{1,3}\s.*what.?s new/i.test(lines[i])) { start = i + 1; break; } }
     if (start >= 0) {
@@ -741,14 +1046,14 @@ footer a { color: var(--muted); }
     }
     return out.join('\n').trim();
   }
-  function md(body) {
-    var lines = mdSection(body).split('\n'), html = '', i = 0, para = [];
+  function md(body, whole) {
+    var lines = mdSection(body, whole).split('\n'), html = '', i = 0, para = [];
     function flush() { if (para.length) { html += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } }
     while (i < lines.length) {
       var l = lines[i];
       if (!l.trim()) { flush(); i++; continue; }
-      var h = l.match(/^(#{2,6})\s+(.*)$/);
-      if (h) { flush(); html += '<h4>' + inline(h[2]) + '</h4>'; i++; continue; }
+      var h = l.match(/^(#{1,6})\s+(.*)$/);
+      if (h) { flush(); var tg = (whole && h[1].length < 3) ? 'h3' : 'h4'; html += '<' + tg + '>' + inline(h[2]) + '</' + tg + '>'; i++; continue; }
       if (/^\s*\|/.test(l) && /^\s*\|[\s:|-]+\|?\s*$/.test(lines[i + 1] || '')) {
         flush(); i += 2; var items = [];
         while (i < lines.length && /^\s*\|/.test(lines[i])) {
@@ -771,7 +1076,300 @@ footer a { color: var(--muted); }
       para.push(l.trim()); i++;
     }
     flush();
-    return html || '<p>No release notes were written for this version.</p>';
+    return html || (whole ? '<p></p>' : '<p>No release notes were written for this version.</p>');
+  }
+
+  /* ---------- v2: stats ---------- */
+  var latestV = '';
+  function nfmt(n) { try { return n.toLocaleString(); } catch (e) { return String(n); } }
+  function countTo(el, n) {
+    if (reduce || !window.requestAnimationFrame) { el.textContent = nfmt(n); return; }
+    var t0 = performance.now();
+    (function f(t) { var k = Math.min(1, (t - t0) / 900); el.textContent = nfmt(Math.round(n * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); })(t0);
+  }
+  function setStats(rels, rawLen) {
+    var dl = 0;
+    rels.forEach(function (r) { (r.assets || []).forEach(function (a) { if (/\.exe$/i.test(a.name || '')) dl += +a.download_count || 0; }); });
+    $('#st-ver').textContent = 'v' + ver(rels[0].tag_name);
+    var rt = $('#st-rel'); rt.hidden = false; $('#st-rel-n').textContent = rels.length + (rawLen >= 8 ? '+' : '');
+    if (dl > 0) { var d = $('#st-dl'); d.hidden = false; countTo($('b', d), dl); }
+  }
+  function showStars(n) { if (n > 0) { var t = $('#st-star'); t.hidden = false; countTo($('b', t), n); } }
+  function loadRepo() {
+    var c = null;
+    try { c = JSON.parse(store('dv-repo-v1') || 'null'); } catch (e) { c = null; }
+    if (c && Date.now() - c.t < CACHE_MS) { showStars(c.n); return; }
+    fetch('https://api.github.com/repos/' + REPO, { headers: { Accept: 'application/vnd.github+json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { var n = +d.stargazers_count || 0; store(null, ['dv-repo-v1', JSON.stringify({ t: Date.now(), n: n })]); showStars(n); })
+      .catch(function () { if (c) showStars(c.n); });
+  }
+
+  /* ---------- v2: mobile menu, scrollspy, back to top ---------- */
+  var menuBtn = $('#menu-btn'), mnav = $('#mnav');
+  function closeMenu() { mnav.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
+  menuBtn.addEventListener('click', function () { var open = mnav.hidden; mnav.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); });
+  $$('a', mnav).forEach(function (a) { a.addEventListener('click', closeMenu); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !mnav.hidden) { closeMenu(); menuBtn.focus(); } });
+  window.addEventListener('resize', function () { if (window.innerWidth > 960) closeMenu(); });
+  var spyLinks = $$('.links a');
+  if ('IntersectionObserver' in window) {
+    var spy = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) spyLinks.forEach(function (a) { a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id); }); });
+    }, { rootMargin: '-35% 0px -60% 0px' });
+    spyLinks.forEach(function (a) { var s = $(a.getAttribute('href')); if (s) spy.observe(s); });
+  }
+  $('#totop').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); });
+
+  /* ---------- v2: card spotlight ---------- */
+  if (window.matchMedia && matchMedia('(hover: hover)').matches && !reduce) {
+    $$('.card').forEach(function (c) {
+      c.addEventListener('pointermove', function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--mx', (e.clientX - r.left) + 'px'); c.style.setProperty('--my', (e.clientY - r.top) + 'px'); });
+    });
+  }
+
+  /* ---------- v2: screenshot lightbox ---------- */
+  var lb = $('#lb');
+  if (lb && typeof lb.showModal === 'function') {
+    $$('.pane .window').forEach(function (w) {
+      w.tabIndex = 0; w.setAttribute('role', 'button'); w.setAttribute('aria-label', 'Enlarge screenshot');
+      function openLb() {
+        var img = $$('img.shot', w).filter(function (i) { return i.offsetParent !== null; })[0];
+        if (!img) return;
+        $('#lb-img').src = img.currentSrc || img.src; $('#lb-img').alt = img.alt;
+        lb.showModal();
+      }
+      w.addEventListener('click', openLb);
+      w.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openLb(); } });
+    });
+    lb.addEventListener('click', function (e) { if (e.target === lb || e.target.id === 'lb-img') lb.close(); });
+    $('#lb-x').addEventListener('click', function () { lb.close(); });
+  }
+
+  /* ---------- v2: interactive demo viewer ---------- */
+  function initDemo() {
+    var app = $('#app'); if (!app) return;
+    var area = $('#area'), pgw = $('#pgw'), page = $('#page'), zval = $('#z-val'), find = $('#find'), findN = $('#find-n');
+    var ctx = $('#ctx'), title = $('#app-title'), swFit = $('#sw-fit'), swDark = $('#sw-dark');
+    var STEPS = [.5, .67, .8, .9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+    var z = 1, rot = 0, fitOn = false, hits = [], cur = -1, objUrl = null, ctxSel = '';
+
+    function layout() {
+      var w = page.offsetWidth, h = page.offsetHeight, q = rot % 180 !== 0;
+      pgw.style.width = (q ? h : w) + 'px'; pgw.style.height = (q ? w : h) + 'px';
+      page.style.transform = 'translate(-50%,-50%) rotate(' + rot + 'deg)';
+    }
+    function setZoom(v) { z = Math.max(.4, Math.min(3, v)); app.style.setProperty('--z', z.toFixed(3)); zval.textContent = Math.round(z * 100) + '%'; layout(); }
+    function setFit(on) { fitOn = on; swFit.setAttribute('aria-checked', String(on)); }
+    function fit() { setZoom((area.clientWidth - 40) / 560); }
+    function stepZoom(dir) {
+      setFit(false); var i;
+      if (dir > 0) { for (i = 0; i < STEPS.length; i++) if (STEPS[i] > z + .001) { setZoom(STEPS[i]); return; } setZoom(3); }
+      else { for (i = STEPS.length - 1; i >= 0; i--) if (STEPS[i] < z - .001) { setZoom(STEPS[i]); return; } setZoom(.5); }
+    }
+    $('#z-in').addEventListener('click', function () { stepZoom(1); });
+    $('#z-out').addEventListener('click', function () { stepZoom(-1); });
+    $('#z-fit').addEventListener('click', function () { setFit(true); fit(); });
+    $('#rot').addEventListener('click', function () { rot = (rot + 90) % 360; layout(); });
+    area.addEventListener('wheel', function (e) { if (e.ctrlKey) { e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); } }, { passive: false });
+    area.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); stepZoom(1); }
+      else if (e.key === '-') { e.preventDefault(); stepZoom(-1); }
+      else if (e.key === '0') { e.preventDefault(); setFit(true); fit(); }
+    });
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(layout).observe(page);
+      new ResizeObserver(function () { if (fitOn) fit(); }).observe(area);
+    }
+
+    /* find */
+    function clearMarks() {
+      var ms = page.querySelectorAll('mark.hit');
+      for (var i = 0; i < ms.length; i++) { var m = ms[i], p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }
+      hits = []; cur = -1;
+    }
+    function gotoHit(i) {
+      if (cur >= 0 && hits[cur]) hits[cur].classList.remove('cur');
+      cur = (i + hits.length) % hits.length;
+      var m = hits[cur]; m.classList.add('cur');
+      findN.textContent = (cur + 1) + ' / ' + hits.length;
+      var r = m.getBoundingClientRect(), a = area.getBoundingClientRect();
+      area.scrollTop += r.top - a.top - a.height / 2; area.scrollLeft += r.left - a.left - a.width / 2;
+    }
+    function runFind() {
+      clearMarks();
+      var q = find.value.trim().toLowerCase();
+      if (!q) { findN.textContent = ''; layout(); return; }
+      var w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null), nodes = [], n;
+      while ((n = w.nextNode())) nodes.push(n);
+      for (var k = 0; k < nodes.length && hits.length < 500; k++) {
+        var node = nodes[k], t = node.nodeValue, lt = t.toLowerCase(), idx = lt.indexOf(q);
+        if (idx < 0) continue;
+        var frag = document.createDocumentFragment(), last = 0;
+        while (idx >= 0 && hits.length < 500) {
+          if (idx > last) frag.appendChild(document.createTextNode(t.slice(last, idx)));
+          var m = document.createElement('mark'); m.className = 'hit'; m.textContent = t.slice(idx, idx + q.length);
+          frag.appendChild(m); hits.push(m); last = idx + q.length; idx = lt.indexOf(q, last);
+        }
+        if (last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+        node.parentNode.replaceChild(frag, node);
+      }
+      layout();
+      if (hits.length) gotoHit(0); else findN.textContent = 'No results';
+    }
+    find.addEventListener('input', runFind);
+    find.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && hits.length) { e.preventDefault(); gotoHit(cur + (e.shiftKey ? -1 : 1)); }
+      else if (e.key === 'Escape') { find.value = ''; runFind(); }
+    });
+    $('#f-next').addEventListener('click', function () { if (hits.length) gotoHit(cur + 1); });
+    $('#f-prev').addEventListener('click', function () { if (hits.length) gotoHit(cur - 1); });
+
+    /* documents */
+    function setDoc(name, node, cls) {
+      clearMarks(); find.value = ''; findN.textContent = '';
+      page.className = 'page' + (cls ? ' ' + cls : ''); page.textContent = ''; page.appendChild(node);
+      title.textContent = name; area.scrollTop = 0; area.scrollLeft = 0; rot = 0;
+      if (fitOn) fit(); else layout();
+      showView('viewer');
+    }
+    function textDoc(t) { var p = document.createElement('pre'); p.className = 'txt'; p.textContent = t; return p; }
+    function parseCsv(t, d) {
+      var rows = [], row = [], f = '', q = false, i, c;
+      for (i = 0; i < t.length; i++) {
+        c = t.charAt(i);
+        if (q) { if (c === '"') { if (t.charAt(i + 1) === '"') { f += '"'; i++; } else q = false; } else f += c; }
+        else if (c === '"') q = true;
+        else if (c === d) { row.push(f); f = ''; }
+        else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+        else if (c !== '\r') f += c;
+      }
+      if (f !== '' || row.length) { row.push(f); rows.push(row); }
+      return rows;
+    }
+    function csvDoc(t, d) {
+      var rows = parseCsv(t, d).slice(0, 300), wrap = document.createElement('div'), tb = document.createElement('table');
+      wrap.className = 'tw';
+      rows.forEach(function (r, ri) {
+        var tr = document.createElement('tr');
+        r.forEach(function (c) { var td = document.createElement(ri === 0 ? 'th' : 'td'); td.textContent = c; tr.appendChild(td); });
+        tb.appendChild(tr);
+      });
+      wrap.appendChild(tb); return wrap;
+    }
+    var SAMPLES = {
+      invoice: { name: 'Invoice 1042.rtf', html: '<h3>Invoice 1042</h3><p class="c mut">Northwind Studio - 14 March 2026</p><p><b>Billed to:</b> Meera Joshi, Pune</p><p>Thank you for your business. The items below were delivered between 1 and 12 March.</p><div class="tw"><table><tr><th>Item</th><th>Qty</th><th>Amount</th></tr><tr><td>Brand identity pack</td><td>1</td><td>18,000</td></tr><tr><td>Landing page design</td><td>1</td><td>24,500</td></tr><tr><td>Social media templates</td><td>12</td><td>9,600</td></tr></table></div><p class="r"><b>Total due: 52,100</b></p><p>Payment is due within 15 days. Please include the invoice number in the transfer note.</p>' },
+      notes: { name: 'Meeting notes.txt', text: 'Product sync, 12 March\n\nAttendees: Meera, Aarav, Kabir\n\nDecisions\n- Ship the new landing page this week.\n- Keep updates silent and automatic.\n- Review the rent and utilities lines in the budget before Friday.\n\nActions\n1. Meera sends the invoice to the printer.\n2. Aarav tests the portable build on a USB drive.\n3. Kabir writes the release notes.\n\nNext sync: same time next week. Bring screenshots of anything that looked off.' },
+      budget: { name: 'Budget 2026.csv', csv: 'Item,Category,Jan,Feb,Mar\nRent,Home,18000,18000,18000\nUtilities,Home,2400,2650,2300\nGroceries,Food,7800,8200,7600\nTravel,Transport,1500,900,2100\nSoftware,Work,1199,1199,1199\nBooks,Learning,640,0,520\nInsurance,Home,3200,3200,3200\nGym,Health,1500,1500,1500' }
+    };
+    var sbtn = $$('#samples button');
+    function loadSample(k) {
+      var s = SAMPLES[k]; if (!s) return;
+      if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+      var node;
+      if (s.html) { node = document.createElement('div'); node.innerHTML = s.html; }
+      else if (s.csv) node = csvDoc(s.csv, ',');
+      else node = textDoc(s.text);
+      setDoc(s.name, node);
+      sbtn.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === k)); });
+    }
+    sbtn.forEach(function (b) { b.addEventListener('click', function () { loadSample(b.dataset.s); }); });
+
+    function openFile(f) {
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      sbtn.forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = null; }
+      if (/^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext) || (f.type || '').indexOf('image/') === 0) {
+        objUrl = URL.createObjectURL(f);
+        var im = new Image(); im.alt = f.name; im.onload = layout; im.onerror = function () { setDoc(f.name, notReal('That image could not be read.')); };
+        im.src = objUrl; setDoc(f.name, im, 'img'); return;
+      }
+      if (/^(txt|md|markdown|csv|tsv|json|log|ini|xml|ya?ml|html?)$/.test(ext) || (f.type || '').indexOf('text/') === 0) {
+        var rd = new FileReader();
+        rd.onload = function () {
+          var t = String(rd.result || ''), node;
+          if (t.length > 200000) t = t.slice(0, 200000) + '\n\n... preview truncated in this demo ...';
+          if (ext === 'csv') node = csvDoc(t, ',');
+          else if (ext === 'tsv') node = csvDoc(t, '\t');
+          else if (ext === 'md' || ext === 'markdown') { node = document.createElement('div'); node.innerHTML = md(t, true); }
+          else node = textDoc(t);
+          setDoc(f.name, node);
+        };
+        rd.onerror = function () { setDoc(f.name, notReal('That file could not be read.')); };
+        rd.readAsText(f.slice(0, 400000)); return;
+      }
+      setDoc(f.name, notReal('This web demo previews text, Markdown, CSV and images. The Windows app opens PDF, Word, Excel, PowerPoint, EPUB and more.'));
+    }
+    function notReal(msg) { var d = document.createElement('div'); var h = document.createElement('h3'); h.textContent = 'Open it in the real app'; var p = document.createElement('p'); p.className = 'c mut'; p.textContent = msg; d.appendChild(h); d.appendChild(p); return d; }
+    $('#open-btn').addEventListener('click', function () { $('#file').click(); });
+    $('#file').addEventListener('change', function () { var f = this.files && this.files[0]; if (f) openFile(f); this.value = ''; });
+    var dragDepth = 0;
+    function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
+    app.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; app.classList.add('drop'); });
+    app.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+    app.addEventListener('dragleave', function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) app.classList.remove('drop'); });
+    app.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; app.classList.remove('drop');
+      var f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) openFile(f);
+    });
+
+    /* context menu */
+    var cbtn = { copy: $('[data-a="copy"]', ctx), all: $('[data-a="all"]', ctx), find: $('[data-a="find"]', ctx) };
+    function hideCtx() { ctx.hidden = true; }
+    area.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      var s = window.getSelection();
+      ctxSel = (s && !s.isCollapsed && page.contains(s.anchorNode)) ? s.toString().trim() : '';
+      cbtn.copy.disabled = !ctxSel; cbtn.find.disabled = !ctxSel;
+      $('span', cbtn.find).textContent = ctxSel ? 'Find “' + (ctxSel.length > 18 ? ctxSel.slice(0, 18) + '…' : ctxSel) + '”' : 'Find selection';
+      ctx.hidden = false;
+      var r = app.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      x = Math.max(8, Math.min(x, r.width - ctx.offsetWidth - 8)); y = Math.max(8, Math.min(y, r.height - ctx.offsetHeight - 8));
+      ctx.style.left = x + 'px'; ctx.style.top = y + 'px';
+      var first = ctx.querySelector('button:not(:disabled)'); if (first) first.focus({ preventScroll: true });
+    });
+    ctx.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled) return;
+      var a = b.dataset.a;
+      if (a === 'copy') {
+        var done = function () { try { document.execCommand('copy'); } catch (er) { /* ignore */ } };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ctxSel).catch(done); else done();
+      } else if (a === 'all') {
+        var rg = document.createRange(); rg.selectNodeContents(page); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+      } else if (a === 'find') { find.value = ctxSel.slice(0, 60); runFind(); }
+      hideCtx();
+    });
+    ctx.addEventListener('keydown', function (e) {
+      var items = $$('button:not(:disabled)', ctx), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
+      else if (e.key === 'Escape') { hideCtx(); area.focus(); }
+    });
+    document.addEventListener('mousedown', function (e) { if (!ctx.hidden && !ctx.contains(e.target)) hideCtx(); });
+    area.addEventListener('scroll', hideCtx, { passive: true });
+    window.addEventListener('resize', hideCtx);
+
+    /* rail + settings */
+    function showView(v) {
+      $('#v-viewer').hidden = v !== 'viewer'; $('#v-settings').hidden = v !== 'settings';
+      $$('.rb').forEach(function (b) { b.setAttribute('aria-current', String(b.dataset.view === v)); });
+      hideCtx(); if (v === 'viewer') { if (fitOn) fit(); else layout(); }
+    }
+    $$('.rb').forEach(function (b) { b.addEventListener('click', function () { showView(b.dataset.view); }); });
+    swDark.addEventListener('click', function () { setTheme(isDark() ? 'light' : 'dark', swDark); });
+    swFit.addEventListener('click', function () { var on = swFit.getAttribute('aria-checked') !== 'true'; setFit(on); if (on) { showView('viewer'); fit(); } });
+    var chk = $('#chk'), chkSt = $('#chk-st');
+    chk.addEventListener('click', function () {
+      chk.disabled = true; chkSt.textContent = 'Checking for updates…';
+      setTimeout(function () { chkSt.textContent = latestV ? 'DocuView v' + latestV + ' is the latest version.' : 'You are on the latest version.'; chk.disabled = false; }, reduce ? 0 : 1200);
+    });
+
+    /* start */
+    syncTheme();
+    if (window.innerWidth < 760) { setFit(true); }
+    loadSample('invoice');
+    if (!fitOn) setZoom(1);
   }
 
   /* ---------- live release data ---------- */
@@ -810,6 +1408,7 @@ footer a { color: var(--muted); }
     $('#err').hidden = true;
     demoVer = { from: 'v' + (rels[1] ? ver(rels[1].tag_name) : v), to: 'v' + v };
     if (rels[1]) { demoStep(0); }
+    latestV = v; setStats(rels, (list || []).length);
     // history
     if (rels.length > 1) {
       $('#hist').hidden = false;
@@ -844,7 +1443,9 @@ footer a { color: var(--muted); }
         fail(/403|429/.test(String(err)) ? 'GitHub is limiting requests from this network for a moment. The download buttons still go to the latest release.' : '');
       });
   }
+  initDemo();
   load();
+  loadRepo();
 })();
 </script>
 </body>
