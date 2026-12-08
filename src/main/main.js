@@ -244,6 +244,13 @@ function showContextMenu(p) {
   }
 }
 
+// The only text the UI may place on the clipboard through this channel is the donation UPI ID.
+const UPI_ID = 'subhamkumarprusty582-1@okicici';
+ipcMain.handle('clipboard:write', (_e, text) => {
+  if (text !== UPI_ID) return false;
+  clipboard.writeText(UPI_ID);
+  return true;
+});
 ipcMain.on('open-external', (_e, url) => {
   try {
     const u = new URL(url);

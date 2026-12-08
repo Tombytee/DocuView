@@ -242,6 +242,38 @@ dialog h3 { margin: 0 0 8px; font: 400 22px var(--font-display); } dialog p { co
 .chip .i { width: 18px; height: 18px; color: var(--primary); }
 @media (max-width: 640px) { .chips { margin-left: 0; } }
 
+/* support / donation */
+.home-support { margin: 20px 0 4px; display: flex; justify-content: center; }
+.home-support .text-btn { color: var(--on-surface-var); font-weight: 500; }
+.home-support .text-btn:hover { color: var(--primary); }
+.home-support .i { color: #d93f6a; }
+.support-card { display: flex; align-items: center; gap: 16px; background: var(--surface-low); border-radius: 16px; padding: 18px 20px; }
+.sc-icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #d93f6a 16%, var(--surface-low)); color: #d93f6a; }
+.sc-icon .i { fill: currentColor; stroke-width: 1.4; }
+.sc-text { flex: 1; min-width: 0; }
+.sc-text b { display: block; font: 500 16px var(--font-display); }
+.sc-text p { margin: 2px 0 0; color: var(--on-surface-var); font-size: 13.5px; line-height: 1.45; }
+.support-card .primary .i, #b-prompt-support .i { fill: currentColor; stroke-width: 1.4; }
+#donate-dialog { width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; text-align: center; }
+.dn-head { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }
+.dn-head h3 { margin: 0; }
+#donate-dialog .dn-lead { font-size: 14px; line-height: 1.5; }
+.dn-qr { margin: 16px auto 8px; width: 232px; padding: 6px; background: #fff; border-radius: 20px; box-shadow: 0 0 0 1px var(--outline-var); }
+.dn-qr img { display: block; width: 220px; height: 220px; border-radius: 14px; user-select: none; -webkit-user-drag: none; }
+#donate-dialog .dn-scan { font-size: 13px; }
+.dn-id { margin: 16px 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: var(--surface-low); border-radius: 14px; padding: 10px 10px 10px 16px; }
+.dn-id > div { min-width: 0; }
+.dn-id small { display: block; color: var(--on-surface-var); font-size: 12px; }
+.dn-id b { display: block; font: 500 14.5px var(--font-body); white-space: nowrap; user-select: text; -webkit-user-select: text; }
+#donate-dialog .dn-thanks { font-size: 13px; margin-top: 10px; }
+#donate-dialog .dlg-actions { margin-top: 8px; justify-content: center; }
+#donate-prompt { position: fixed; right: 24px; bottom: 24px; z-index: 140; width: 380px; max-width: calc(100vw - 48px); display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: start; padding: 18px 14px 10px 18px; background: var(--surface-high); color: var(--on-surface); border-radius: 20px; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); animation: card-in .3s ease-out; }
+#donate-prompt .uc-icon { background: color-mix(in srgb, #d93f6a 18%, var(--surface-high)); color: #d93f6a; }
+#donate-prompt .uc-icon .i { fill: currentColor; stroke-width: 1.4; }
+.dp-actions { grid-column: 2; display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.dp-actions .tonal { height: 36px; padding: 0 18px; }
+@media (max-width: 640px) { .support-card { flex-wrap: wrap; } .support-card .primary { width: 100%; } }
+
 /* update notifications */
 .about-note { margin: 12px 4px 0; font-size: 12.5px; }
 #updated-card { position: fixed; right: 24px; bottom: 24px; z-index: 150; width: 360px; max-width: calc(100vw - 48px); display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: start; padding: 18px 12px 10px 18px; background: var(--surface-high); color: var(--on-surface); border-radius: 20px; box-shadow: 0 3px 12px rgba(0, 0, 0, .28); animation: card-in .22s ease-out; }

@@ -42,7 +42,7 @@ const SHORTCUTS = [
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
 // ---------------------------------------------------------------- settings & theme
-const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: !!api.lowEnd }; // low-end PCs start with reduced motion
+const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: !!api.lowEnd, opens: 0, asked: 0 }; // low-end PCs start with reduced motion
 let settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('docuview.settings') || '{}')); } catch { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('docuview.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
@@ -89,6 +89,8 @@ function showView(name) {
   state.view = name;
   for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+  if (name !== 'home') $('#donate-prompt').hidden = true;
+  else setTimeout(maybeAskSupport, 1800);
   $('#toolbar').hidden = name !== 'doc';
   $('#doc-title').textContent = name === 'doc' && state.file ? state.file.name : 'DocuView';
   if (name === 'home' || name === 'recent') renderRecent();
@@ -240,6 +242,7 @@ async function openFile(file) {
       if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
     }
     await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
+    settings.opens = (settings.opens || 0) + 1; saveSettings();
     viewer.focus({ preventScroll: true });
   } catch (err) {
     if (err && err.userFacing) console.info(err.message); else console.error(err);
@@ -437,6 +440,7 @@ window.addEventListener('resize', () => {
 
 // keyboard
 window.addEventListener('keydown', (e) => {
+  if (document.querySelector('dialog[open]')) return; // dialogs handle their own keys (Esc closes them)
   const ctrl = e.ctrlKey || e.metaKey;
   const k = e.key;
   const inDoc = state.view === 'doc' && state.ctrl;
@@ -526,6 +530,35 @@ $('#b-check-update').addEventListener('click', async () => {
 });
 api.update.onInstalled(() => { $('#updated-card').hidden = false; $('#b-updated-ok').focus({ preventScroll: true }); });
 $('#b-updated-ok').addEventListener('click', () => { $('#updated-card').hidden = true; });
+
+// ---------------------------------------------------------------- support / donate
+const UPI_ID = 'subhamkumarprusty582-1@okicici';
+const donateDlg = $('#donate-dialog');
+const donatePrompt = $('#donate-prompt');
+function openDonate() { donatePrompt.hidden = true; if (!donateDlg.open) donateDlg.showModal(); $('#b-copy-upi').focus({ preventScroll: true }); }
+document.querySelectorAll('[data-donate]').forEach((b) => b.addEventListener('click', openDonate));
+$('#b-donate-close').addEventListener('click', () => donateDlg.close());
+donateDlg.addEventListener('click', (e) => { if (e.target === donateDlg) donateDlg.close(); });
+$('#b-copy-upi').addEventListener('click', async () => {
+  let ok = false;
+  try { ok = await api.copyText(UPI_ID); } catch { /* fall back below */ }
+  if (!ok) { try { await navigator.clipboard.writeText(UPI_ID); ok = true; } catch { /* ignore */ } }
+  const b = $('#b-copy-upi'), label = b.querySelector('span');
+  label.textContent = ok ? 'Copied' : 'Select and copy';
+  b.querySelector('use').setAttribute('href', ok ? '#i-check' : '#i-copy');
+  clearTimeout(openDonate.t);
+  openDonate.t = setTimeout(() => { label.textContent = 'Copy'; b.querySelector('use').setAttribute('href', '#i-copy'); }, 1800);
+});
+// A gentle, rare nudge: at most twice, only on Home, after you have opened 15 and then 60 documents.
+function maybeAskSupport() {
+  if (state.view !== 'home' || !donatePrompt.hidden || donateDlg.open || !$('#updated-card').hidden) return;
+  const asked = settings.asked || 0;
+  if (asked >= 2 || (settings.opens || 0) < (asked ? 60 : 15)) return;
+  settings.asked = asked + 1; saveSettings();
+  donatePrompt.hidden = false;
+}
+$('#b-prompt-later').addEventListener('click', () => { donatePrompt.hidden = true; });
+$('#b-prompt-support').addEventListener('click', openDonate);
 
 // ---------------------------------------------------------------- safety net
 window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));

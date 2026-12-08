@@ -38,6 +38,8 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5C6 16.6 3 13.3 3 9.6 3 7 5 5 7.5 5c1.8 0 3.4 1 4.5 2.7C13.1 6 14.7 5 16.5 5 19 5 21 7 21 9.6c0 3.7-3 7-9 10.9z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
     <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
@@ -99,6 +101,7 @@
         <p class="formats" id="format-chips"></p>
         <h2 class="section-title">Recent</h2>
         <div id="home-recent" class="list"></div>
+        <p class="home-support"><button class="text-btn" data-donate><svg class="i"><use href="#i-heart"/></svg><span>Enjoying DocuView? Support its development</span></button></p>
       </div>
     </section>
 
@@ -139,6 +142,12 @@
             <button class="chip" data-url="https://youtube.com/@tom-bytee?si=EruP5ilb7CCxVFnC" aria-label="YouTube channel, opens in your browser"><svg class="i"><use href="#i-play"/></svg><span>YouTube</span></button>
           </div>
         </section>
+        <h2 class="section-title">Support</h2>
+        <section class="support-card" aria-label="Support DocuView">
+          <span class="sc-icon"><svg class="i"><use href="#i-heart"/></svg></span>
+          <div class="sc-text"><b>Support DocuView</b><p>DocuView is free, has no ads and never tracks you. A small tip over UPI helps keep it updated.</p></div>
+          <button class="primary" data-donate><svg class="i"><use href="#i-heart"/></svg><span>Support</span></button>
+        </section>
         <h2 class="section-title">About</h2>
         <div class="setting-group">
           <div class="setting"><div><b>DocuView <span id="app-version"></span></b><small id="update-status" aria-live="polite">Updates download automatically and install when you close DocuView.</small></div>
@@ -172,6 +181,20 @@
   <div class="uc-text"><b>DocuView is Updated!</b><p>You're now using the latest version.</p><p>Enjoy the latest improvements and features.</p></div>
   <button id="b-updated-ok" class="text-btn">Got it</button>
 </div>
+<div id="donate-prompt" hidden role="status" aria-live="polite">
+  <span class="uc-icon"><svg class="i"><use href="#i-heart"/></svg></span>
+  <div class="uc-text"><b>Enjoying DocuView?</b><p>It is free and ad-free. A small tip keeps it maintained and growing.</p></div>
+  <div class="dp-actions"><button id="b-prompt-later" class="text-btn">Maybe later</button><button id="b-prompt-support" class="tonal"><span>Support</span></button></div>
+</div>
+<dialog id="donate-dialog" aria-labelledby="donate-title">
+  <div class="dn-head"><span class="sc-icon"><svg class="i"><use href="#i-heart"/></svg></span><h3 id="donate-title">Support DocuView</h3></div>
+  <p class="dn-lead">DocuView is free, has no ads and never tracks you. If it saves you time, a small tip over UPI keeps it updated and improving. Totally optional, always appreciated.</p>
+  <div class="dn-qr"><img src="assets/upi-qr.png" width="220" height="220" alt="UPI QR code for Subham Kumar Prusty" decoding="async"></div>
+  <p class="dn-scan">Scan with any UPI app: Google Pay, PhonePe, Paytm, BHIM and more.</p>
+  <div class="dn-id"><div><small>UPI ID</small><b id="upi-id">subhamkumarprusty582-1@okicici</b></div><button id="b-copy-upi" class="tonal"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+  <p class="dn-thanks">Thank you for using DocuView. Subham</p>
+  <div class="dlg-actions"><button id="b-donate-close" class="ghost">Close</button></div>
+</dialog>
 <dialog id="pwd-dialog">
   <form method="dialog">
     <h3>Password required</h3>

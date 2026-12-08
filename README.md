@@ -12,6 +12,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 [![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](#license)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Electron](https://img.shields.io/badge/Built%20with-Electron%2033-47848f?style=for-the-badge)](https://www.electronjs.org/)
+[![Support](https://img.shields.io/badge/Support-via%20UPI-e0457b?style=for-the-badge)](https://tombytee.github.io/DocuView/#support)
 
 <br>
 
@@ -94,6 +95,25 @@ scripts/        copies browser libraries from node_modules at build time
 tests/          logic, updater and Windows-association tests
 ```
 </details>
+
+## 💖 Support DocuView
+
+DocuView is free, has no ads and never tracks you. If it saves you time, a small tip over UPI helps keep it updated. It is completely optional.
+
+<table>
+<tr>
+<td width="220" align="center"><img src="docs/assets/upi-qr.png" width="200" alt="UPI QR code to support DocuView"></td>
+<td>
+
+**Scan with any UPI app** (Google Pay, PhonePe, Paytm, BHIM and more) or use the UPI ID:
+
+`subhamkumarprusty582-1@okicici`
+
+You choose the amount. Thank you! The same QR code is inside the app under **Settings → Support** and on the [website](https://tombytee.github.io/DocuView/#support).
+
+</td>
+</tr>
+</table>
 
 ## 👨‍💻 Developer
 

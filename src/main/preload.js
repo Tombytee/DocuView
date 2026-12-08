@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld('api', {
   find: (text, opts) => ipcRenderer.send('find:start', text, opts || {}),
   stopFind: () => ipcRenderer.send('find:stop'),
   openExternal: (url) => ipcRenderer.send('open-external', url),
+  copyText: (t) => ipcRenderer.invoke('clipboard:write', String(t)),
   onOpenPath: (cb) => on('open-path', cb),
   onFullscreen: (cb) => on('fullscreen-changed', cb),
   onFindResult: (cb) => on('find:result', cb),
