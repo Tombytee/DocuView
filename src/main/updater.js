@@ -1,5 +1,5 @@
 'use strict';
-// Silent background updater for the installed (NSIS) Windows build.
+// Silent background updater for the installed Windows (NSIS) build and the Linux AppImage.
 //
 // Flow: check shortly after start and every 4 hours -> download silently (electron-updater verifies the
 // SHA-512 from latest.yml) -> the update is installed silently when the user closes DocuView.
@@ -20,6 +20,18 @@ function cmpVersion(a, b) {
     if (d) return d > 0 ? 1 : -1;
   }
   return 0;
+}
+
+/**
+ * Where can DocuView update itself?
+ *  - Windows: the installed (NSIS) build. Not the portable .exe, not a dev run.
+ *  - Linux: the AppImage (it replaces itself). A .deb needs root to install, so it is updated by hand.
+ */
+function isUpdateSupported({ isPackaged, platform, env = {} }) {
+  if (!isPackaged) return false;
+  if (platform === 'win32') return !env.PORTABLE_EXECUTABLE_FILE;
+  if (platform === 'linux') return !!env.APPIMAGE;
+  return false;
 }
 
 function createUpdater(deps) {
@@ -117,4 +129,4 @@ function createUpdater(deps) {
   return { start, check, announceIfUpdated, getState: () => state };
 }
 
-module.exports = { createUpdater, cmpVersion };
+module.exports = { createUpdater, cmpVersion, isUpdateSupported };

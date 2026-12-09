@@ -58,6 +58,7 @@ function applyTheme() {
 mq.addEventListener('change', applyTheme);
 
 // ---------------------------------------------------------------- state
+document.documentElement.dataset.platform = api.platform || 'win32'; // CSS adapts the window chrome per OS
 const state = { view: 'home', file: null, ctrl: null, zoom: 1, mode: 'fixed', pages: 1, page: 1, fs: false };
 const viewer = $('#viewer');
 let opening = false;
@@ -491,7 +492,7 @@ window.addEventListener('drop', (e) => {
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if (!f) return;
   const p = api.pathForFile(f);
-  if (p) openPath(p); else toast('Could not read the dropped item. Drop a file from Explorer.');
+  if (p) openPath(p); else toast('Could not read the dropped item. Drop a file from a folder.');
 });
 
 api.onOpenPath((p) => openPath(p));
@@ -508,7 +509,9 @@ function updateText(s) {
     case 'downloading': return `Downloading version ${s.version || ''} in the background… ${s.percent || 0}%`;
     case 'ready': return `Version ${s.version} is ready. It installs automatically when you close DocuView.`;
     case 'error': return "Couldn't check for updates. Please check your internet connection.";
-    case 'unsupported': return 'Automatic updates work in the installed version of DocuView.';
+    case 'unsupported': return api.platform === 'linux'
+      ? 'Automatic updates work in the AppImage version. For the .deb package, download the new version from the website.'
+      : 'Automatic updates work in the installed version of DocuView.';
     default: return 'Updates download automatically and install when you close DocuView.';
   }
 }
@@ -526,7 +529,7 @@ $('#b-check-update').addEventListener('click', async () => {
   else if (s.status === 'downloading') toast('Update found. Downloading in the background.');
   else if (s.status === 'ready') toast('Update is ready. It installs when you close DocuView.');
   else if (s.status === 'error') toast("Couldn't check for updates right now.");
-  else if (s.status === 'unsupported') toast('Automatic updates work in the installed version.');
+  else if (s.status === 'unsupported') toast(api.platform === 'linux' ? 'Automatic updates work in the AppImage version.' : 'Automatic updates work in the installed version.');
 });
 api.update.onInstalled(() => { $('#updated-card').hidden = false; $('#b-updated-ok').focus({ preventScroll: true }); });
 $('#b-updated-ok').addEventListener('click', () => { $('#updated-card').hidden = true; });

@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 const on = (channel, cb) => ipcRenderer.on(channel, (_e, ...args) => cb(...args));
 
 contextBridge.exposeInMainWorld('api', {
+  platform: process.platform,
   lowEnd: process.argv.includes('--docuview-low-end=1'),
   appVersion: (process.argv.find((a) => a.startsWith('--docuview-version=')) || '').split('=')[1] || '',
   update: {

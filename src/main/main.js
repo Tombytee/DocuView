@@ -18,7 +18,9 @@ app.setAppUserModelId('com.subham.docuview');
 const ROOT = path.join(__dirname, '..', 'renderer');
 // Window/taskbar icon: the multi-size .ico (crisp at every DPI); falls back to the PNG.
 const ICON_ICO = app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, '..', '..', 'build', 'icon.ico');
-const ICON = fs.existsSync(ICON_ICO) ? ICON_ICO : path.join(__dirname, 'icon.png');
+const ICON_PNG = path.join(__dirname, 'icon.png');
+// Windows uses the multi-size .ico; Linux window managers want the PNG (an .ico is not reliably supported there).
+const ICON = process.platform !== 'win32' ? ICON_PNG : (fs.existsSync(ICON_ICO) ? ICON_ICO : ICON_PNG);
 const EXTS = [
   'pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'txt', 'rtf', 'odt', 'ods', 'odp', 'csv', 'tsv',
   'md', 'markdown', 'html', 'htm', 'xml', 'epub', 'json', 'log', 'ini', 'yml', 'yaml',
@@ -48,7 +50,7 @@ const readRecent = () => readJson('recent.json', []);
 const writeRecent = (l) => writeJson('recent.json', l.slice(0, 30));
 
 // ---------- automatic updates (installed build only; portable/dev builds report "unsupported") ----------
-const { createUpdater } = require('./updater');
+const { createUpdater, isUpdateSupported } = require('./updater');
 function updateLog(msg) {
   try {
     const f = userFile('update.log');
@@ -60,20 +62,14 @@ const updater = createUpdater({
   app, ipcMain,
   getWindow: () => win,
   readJson, writeJson,
-  supported: app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_FILE,
+  supported: isUpdateSupported({ isPackaged: app.isPackaged, platform: process.platform, env: process.env }),
   announce: app.isPackaged,
   loadAutoUpdater: () => require('electron-updater').autoUpdater, // loaded lazily: no startup cost
   log: updateLog,
 });
 
-function fileFromArgv(argv) {
-  const args = argv.slice(app.isPackaged ? 1 : 2);
-  for (const a of args) {
-    if (!a || a.startsWith('-')) continue;
-    try { if (fs.existsSync(a) && fs.statSync(a).isFile()) return a; } catch { /* ignore */ }
-  }
-  return null;
-}
+const { fileFromArgv: findFile } = require('./argv');
+const fileFromArgv = (argv) => findFile(argv, app.isPackaged);
 
 function createWindow() {
   const theme = THEMES[readJson('theme.json', { t: 'light' }).t] || THEMES.light;
@@ -83,8 +79,12 @@ function createWindow() {
     backgroundColor: theme.bg,
     title: 'DocuView',
     icon: nativeImage.createFromPath(ICON),
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: theme.bar, symbolColor: theme.symbol, height: 48 },
+    // Windows: our own title bar with the system caption buttons on top of it.
+    // Linux: the normal system window frame (works the same on every desktop, X11 and Wayland).
+    ...(process.platform === 'win32' ? {
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { color: theme.bar, symbolColor: theme.symbol, height: 48 },
+    } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -97,6 +97,7 @@ function createWindow() {
     },
   });
   win.webContents.once('did-finish-load', () => updater.announceIfUpdated());
+  if (process.env.DOCUVIEW_SMOKE) win.webContents.once('did-finish-load', () => require('./smoke').run(win, app));
   win.loadURL('app://local/index.html');
   win.webContents.on('context-menu', (_e, p) => showContextMenu(p));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));

@@ -4,13 +4,13 @@
 
 # DocuView
 
-**A fast, lightweight and modern document viewer for Windows.**
+**A fast, lightweight and modern document viewer for Windows and Linux.**
 Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all locally, nothing is uploaded.
 
 [![Download](https://img.shields.io/badge/Download-latest%20release-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Website](https://img.shields.io/badge/Website-tombytee.github.io%2FDocuView-1e8e3e?style=for-the-badge)](https://tombytee.github.io/DocuView/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](#license)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Electron](https://img.shields.io/badge/Built%20with-Electron%2033-47848f?style=for-the-badge)](https://www.electronjs.org/)
 [![Support](https://img.shields.io/badge/Support-via%20UPI-e0457b?style=for-the-badge)](https://tombytee.github.io/DocuView/#support)
 
@@ -28,7 +28,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
 - **Private by design** — sandboxed renderer, strict Content-Security-Policy, scripts and external images in documents are blocked.
 - **Automatic updates** — new versions download silently in the background and install when you close the app. No popups.
-- **Windows integration** — appears in *Open with* for every supported format. DocuView never sets itself as the default app.
+- **System integration** — appears in *Open with* for every supported format on Windows and Linux. DocuView never sets itself as the default app.
 
 <table>
 <tr>
@@ -39,10 +39,20 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 
 ## ⬇️ Download and install
 
-1. Open the [**latest release**](https://github.com/Tombytee/DocuView/releases/latest).
-2. Download **`DocuView-Setup-x.y.z.exe`** (recommended — supports automatic updates and *Open with*) and run it.
+Open the [**latest release**](https://github.com/Tombytee/DocuView/releases/latest) and pick your system:
+
+### 🪟 Windows 10 / 11
+1. Download **`DocuView-Setup-x.y.z.exe`** (recommended — supports automatic updates and *Open with*) and run it.
    Or download **`DocuView-Portable-x.y.z.exe`** to run without installing (no auto-update).
-3. Windows SmartScreen may warn because the app is not code-signed yet: click **More info → Run anyway**.
+2. Windows SmartScreen may warn because the app is not code-signed yet: click **More info → Run anyway**.
+
+### 🐧 Linux (64-bit)
+| File | For | How |
+|---|---|---|
+| **`DocuView-Linux-x.y.z.AppImage`** (recommended) | Most distributions | Right-click → *Properties* → *Allow executing as program* (or `chmod +x DocuView-Linux-*.AppImage`), then double-click. **Updates itself.** |
+| **`DocuView-Linux-x.y.z.deb`** | Ubuntu, Debian, Linux Mint | `sudo apt install ./DocuView-Linux-x.y.z.deb`. Adds DocuView to your app menu and *Open with*. Download new versions by hand. |
+
+> The AppImage needs FUSE 2 on some systems (`sudo apt install libfuse2` on Ubuntu 22.04+; the package is `libfuse2t64` on Ubuntu 24.04). Or run it with `--appimage-extract-and-run`.
 
 To make DocuView your default app for a type: right-click a file → **Open with → Choose another app → DocuView → Always**.
 
@@ -71,16 +81,17 @@ To make DocuView your default app for a type: right-click a file → **Open with
 
 ## 🛠️ Build from source
 
-Needs Node.js 20 on Windows (only to build; users need nothing).
+Needs Node.js 20 (only to build; users need nothing). Windows packages are built on Windows, Linux packages on Linux.
 
 ```bash
 npm install
 npm start        # run in development
 npm test         # unit tests
-npm run dist     # dist/DocuView-Setup-x.y.z.exe and dist/DocuView-Portable-x.y.z.exe
+npm run dist     # (on Windows) dist/DocuView-Setup-x.y.z.exe and dist/DocuView-Portable-x.y.z.exe
+npm run dist:linux  # (on Linux) dist/DocuView-Linux-x.y.z.AppImage and .deb
 ```
 
-No Windows PC? Push to GitHub — the **Build and release** workflow builds on `windows-latest` and publishes a Release automatically when the version in `package.json` is new. See [RELEASING.md](RELEASING.md).
+No Windows or Linux PC? Push to GitHub — the **Build and release** workflow builds on `windows-latest`, then on `ubuntu-latest` (it also opens sample PDF/Word/Excel files in the real Linux app as a test), and publishes everything into one Release when the version in `package.json` is new. See [RELEASING.md](RELEASING.md).
 
 <details>
 <summary><b>Project layout</b></summary>
@@ -91,8 +102,9 @@ src/renderer/   UI (index.html, css/, js/app.js)
   js/viewers/   one module per format family
   js/lib/       RTF/ODF converters, CSV parser, spreadsheet grid, slide reader
 build/          icons and the Windows installer script (Open with registration)
+src/main/smoke.js  CI-only self test used by the Linux build
 scripts/        copies browser libraries from node_modules at build time
-tests/          logic, updater and Windows-association tests
+tests/          logic, updater, Windows-association and Linux packaging tests (+ fixtures/ for the smoke test)
 ```
 </details>
 
