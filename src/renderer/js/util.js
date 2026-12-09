@@ -104,4 +104,5 @@ export function domController(viewer, host, extra = {}) {
 export const MIME = {
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
   webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml',
+  avif: 'image/avif', ico: 'image/x-icon', jfif: 'image/jpeg',
 };

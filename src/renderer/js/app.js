@@ -25,13 +25,21 @@ const EXT_KIND = {
   txt: 'text', log: 'text', ini: 'text', json: 'text', yml: 'text', yaml: 'text', xml: 'text',
   md: 'markdown', markdown: 'markdown', html: 'html', htm: 'html', epub: 'epub',
   png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', bmp: 'image', svg: 'image',
+  // Office / OpenDocument variants: same file structure, same viewers
+  docm: 'docx', dotx: 'docx', xlsm: 'sheet', xltx: 'sheet', pptm: 'pptx', ppsx: 'pptx', potx: 'pptx',
+  ott: 'odt', ots: 'sheet', otp: 'pptx',
+  // more image types the built-in engine decodes
+  avif: 'image', ico: 'image', jfif: 'image',
+  // source code and config files (colour-coded, never executed)
+  js: 'text', ts: 'text', css: 'text', py: 'text', c: 'text', cpp: 'text', sql: 'text', sh: 'text', toml: 'text', srt: 'text',
 };
 const BADGE = {
-  pdf: 'pdf', doc: 'word', docx: 'word', rtf: 'word', odt: 'word',
-  xls: 'excel', xlsx: 'excel', ods: 'excel', csv: 'excel', tsv: 'excel',
-  ppt: 'ppt', pptx: 'ppt', odp: 'ppt', html: 'web', htm: 'web', xml: 'web', md: 'web', epub: 'book',
+  pdf: 'pdf', doc: 'word', docx: 'word', rtf: 'word', odt: 'word', docm: 'word', dotx: 'word', ott: 'word',
+  xls: 'excel', xlsx: 'excel', ods: 'excel', csv: 'excel', tsv: 'excel', xlsm: 'excel', xltx: 'excel', ots: 'excel',
+  ppt: 'ppt', pptx: 'ppt', odp: 'ppt', pptm: 'ppt', ppsx: 'ppt', potx: 'ppt', otp: 'ppt',
+  html: 'web', htm: 'web', xml: 'web', md: 'web', epub: 'book',
 };
-const CHIPS = ['PDF', 'DOCX', 'DOC', 'XLSX', 'XLS', 'PPTX', 'TXT', 'RTF', 'ODT', 'ODS', 'ODP', 'CSV', 'MD', 'HTML', 'XML', 'EPUB', 'JSON', 'Images'];
+const CHIPS = ['PDF', 'DOCX', 'DOC', 'XLSX', 'XLS', 'PPTX', 'PPSX', 'TXT', 'RTF', 'ODT', 'ODS', 'ODP', 'CSV', 'MD', 'HTML', 'XML', 'EPUB', 'JSON', 'Code', 'Images'];
 const SHORTCUTS = [
   ['Open file', 'Ctrl+O'], ['Find', 'Ctrl+F'], ['Next / previous match', 'F3 / Shift+F3'],
   ['Zoom in / out', 'Ctrl++ / Ctrl+-'], ['Fit width', 'Ctrl+0'], ['Fit page', 'Ctrl+9'], ['Actual size', 'Ctrl+1'],
@@ -147,7 +155,7 @@ function sniffKind(file) {
   if (ext === 'pdf') return 'pdf';
   if (head.startsWith('{\\rtf') && ['doc', 'docx', 'rtf', 'txt'].includes(ext)) return 'rtf';
   if (ext === 'doc') return isZip ? 'docx' : 'doc';
-  if (['docx', 'pptx'].includes(ext) && isOle) {
+  if (['docx', 'docm', 'dotx', 'pptx', 'pptm', 'ppsx', 'potx'].includes(ext) && isOle) {
     throw new UserError('This file is encrypted (password-protected) or is an older binary file with the wrong extension. Remove the password in Office, or save it as a new .' + ext + ', then open it again.', 'Protected document');
   }
   if (ext === 'ppt') {
@@ -158,7 +166,7 @@ function sniffKind(file) {
   // unknown extension: open as text if it looks like text
   const probe = d.subarray(0, 8192);
   if (!probe.includes(0)) return 'text';
-  throw new UserError(`The “.${ext || 'unknown'}” format is not supported. Supported formats: PDF, Word (.docx, .doc), Excel (.xlsx, .xls), PowerPoint (.pptx), OpenDocument (.odt, .ods, .odp), RTF, TXT, CSV, Markdown, HTML, XML, EPUB and common image types.`, 'Format not supported');
+  throw new UserError(`The “.${ext || 'unknown'}” format is not supported. Supported formats: PDF, Word (.docx, .docm, .dotx, .doc), Excel (.xlsx, .xlsm, .xltx, .xls), PowerPoint (.pptx, .ppsx, .pptm, .potx), OpenDocument (.odt, .ods, .odp and templates), RTF, TXT, CSV, Markdown, HTML, XML, EPUB, source code and common image types.`, 'Format not supported');
 }
 
 function destroyCurrent() {
@@ -234,6 +242,7 @@ async function openFile(file) {
   try {
     const kind = sniffKind(file);
     const mod = await LOADERS[kind]();
+    if (['docm', 'xlsm', 'pptm'].includes(file.ext)) ctx.notice('This file can contain macros. DocuView only displays it and never runs them.');
     if (kind === 'text' && !EXT_KIND[file.ext]) ctx.notice(`Unknown file type “.${file.ext}” — shown as plain text.`);
     const ctrl = await mod.render(file, viewer, ctx);
     state.ctrl = ctrl;

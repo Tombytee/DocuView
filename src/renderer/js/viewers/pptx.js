@@ -3,7 +3,7 @@ import { parsePptx, parseOdp, renderSlides } from '../lib/slides.js';
 
 async function simplified(file, viewer, ctx, host, urls) {
   const zip = await window.JSZip.loadAsync(file.data);
-  const slides = file.ext === 'odp' ? await parseOdp(zip, urls) : await parsePptx(zip, urls);
+  const slides = ['odp', 'otp'].includes(file.ext) ? await parseOdp(zip, urls) : await parsePptx(zip, urls);
   if (!slides.length) throw new UserError('This presentation has no slides.');
   host.className = 'pptx-host';
   host.replaceChildren();
@@ -18,7 +18,7 @@ export async function render(file, viewer, ctx) {
   let cards = null;
 
   try {
-    if (file.ext === 'pptx' && window.pptxPreview && window.pptxPreview.init) {
+    if (['pptx', 'pptm', 'ppsx', 'potx'].includes(file.ext) && window.pptxPreview && window.pptxPreview.init) {
       try {
         const previewer = window.pptxPreview.init(host, { width: 960, height: 540, mode: 'list' });
         await previewer.preview(toAB(file.data));

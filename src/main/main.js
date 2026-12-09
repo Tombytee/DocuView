@@ -25,6 +25,9 @@ const EXTS = [
   'pdf', 'docx', 'doc', 'xlsx', 'xls', 'pptx', 'ppt', 'txt', 'rtf', 'odt', 'ods', 'odp', 'csv', 'tsv',
   'md', 'markdown', 'html', 'htm', 'xml', 'epub', 'json', 'log', 'ini', 'yml', 'yaml',
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg',
+  'docm', 'dotx', 'xlsm', 'xltx', 'pptm', 'ppsx', 'potx', 'ott', 'ots', 'otp',
+  'avif', 'ico', 'jfif',
+  'js', 'ts', 'css', 'py', 'c', 'cpp', 'sql', 'sh', 'toml', 'srt',
 ];
 const MAX_BYTES = 600 * 1024 * 1024;
 const THEMES = {
@@ -152,10 +155,12 @@ ipcMain.handle('file:dialog', async () => {
     filters: [
       { name: 'All supported documents', extensions: EXTS },
       { name: 'PDF', extensions: ['pdf'] },
-      { name: 'Word', extensions: ['docx', 'doc'] },
-      { name: 'Excel / CSV', extensions: ['xlsx', 'xls', 'ods', 'csv', 'tsv'] },
-      { name: 'PowerPoint', extensions: ['pptx', 'ppt', 'odp'] },
-      { name: 'Text / Markdown / Web', extensions: ['txt', 'md', 'html', 'htm', 'xml', 'rtf', 'json'] },
+      { name: 'Word', extensions: ['docx', 'docm', 'dotx', 'doc', 'odt', 'ott'] },
+      { name: 'Excel / CSV', extensions: ['xlsx', 'xlsm', 'xltx', 'xls', 'ods', 'ots', 'csv', 'tsv'] },
+      { name: 'PowerPoint', extensions: ['pptx', 'ppsx', 'pptm', 'potx', 'ppt', 'odp', 'otp'] },
+      { name: 'Text / Markdown / Web', extensions: ['txt', 'md', 'markdown', 'html', 'htm', 'xml', 'rtf', 'json', 'srt'] },
+      { name: 'Source code / config', extensions: ['js', 'ts', 'css', 'py', 'c', 'cpp', 'sql', 'sh', 'toml', 'yml', 'yaml', 'ini', 'log'] },
+      { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'] },
       { name: 'E-books', extensions: ['epub'] },
       { name: 'All files', extensions: ['*'] },
     ],

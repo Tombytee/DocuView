@@ -1,7 +1,9 @@
 import { el, esc, decodeText, domController } from '../util.js';
+import { highlight, LANG_OF } from '../lib/highlight.js';
 
 const BIG = 1500000;
 const LINES = 4000;
+const COLOUR_MAX = 400000; // above this size plain text keeps scrolling smooth
 
 function highlightXml(text) {
   return esc(text).replace(
@@ -29,7 +31,11 @@ function prettyXml(src) {
 export async function render(file, viewer, ctx) {
   let text = decodeText(file.data);
   if (file.ext === 'xml' && text.length < 1500000) text = prettyXml(text);
-  const wrap = !['xml', 'json', 'log', 'yml', 'yaml', 'ini'].includes(file.ext);
+  if (file.ext === 'json' && text.length < 1500000 && !/\n/.test(text.trim().slice(0, 2000))) {
+    try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* not valid JSON: show as it is */ }
+  }
+  const lang = LANG_OF[file.ext];
+  const wrap = !['xml', 'log'].includes(file.ext) && !lang;
   const host = el('div', 'doc-host');
   const paper = el('div', 'paper text-paper');
   host.append(paper);
@@ -39,6 +45,7 @@ export async function render(file, viewer, ctx) {
   if (text.length <= BIG) {
     const pre = el('pre', wrap ? 'wrap' : '');
     if (file.ext === 'xml') pre.innerHTML = highlightXml(text);
+    else if (lang && text.length <= COLOUR_MAX) pre.innerHTML = highlight(text, lang);
     else pre.textContent = text;
     paper.append(pre);
   } else {

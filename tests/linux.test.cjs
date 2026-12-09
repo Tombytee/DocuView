@@ -38,6 +38,12 @@ const MIME = {
   rtf: 'application/rtf', csv: 'text/csv', tsv: 'text/tab-separated-values', txt: 'text/plain', log: 'text/plain', ini: 'text/plain',
   md: 'text/markdown', markdown: 'text/markdown', html: 'text/html', htm: 'text/html', xml: 'application/xml', epub: 'application/epub+zip',
   json: 'application/json', yml: 'application/x-yaml', yaml: 'application/x-yaml',
+  docm: 'application/vnd.ms-word.document.macroEnabled.12', dotx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
+  xlsm: 'application/vnd.ms-excel.sheet.macroEnabled.12', xltx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.template',
+  pptm: 'application/vnd.ms-powerpoint.presentation.macroEnabled.12', ppsx: 'application/vnd.openxmlformats-officedocument.presentationml.slideshow', potx: 'application/vnd.openxmlformats-officedocument.presentationml.template',
+  ott: 'application/vnd.oasis.opendocument.text-template', ots: 'application/vnd.oasis.opendocument.spreadsheet-template', otp: 'application/vnd.oasis.opendocument.presentation-template',
+  avif: 'image/avif', ico: 'image/vnd.microsoft.icon', jfif: 'image/jpeg',
+  js: 'text/javascript', ts: 'text/x-typescript', css: 'text/css', py: 'text/x-python', c: 'text/x-csrc', cpp: 'text/x-c++src', sql: 'text/x-sql', sh: 'application/x-shellscript', toml: 'application/toml', srt: 'application/x-subrip',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml',
 };
 for (const e of supported) { assert(MIME[e], 'no MIME mapping for .' + e); assert(L.mimeTypes.includes(MIME[e]), 'Open-with MIME missing for .' + e + ' (' + MIME[e] + ')'); }
@@ -130,6 +136,6 @@ const mk = (platform) => {
 
   // ---- 8. smoke fixtures ----
   const fx = fs.readdirSync(path.join(root, 'tests/fixtures'));
-  for (const e of ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv', 'html', 'json', 'png']) assert(fx.includes('sample.' + e), 'missing fixture sample.' + e);
+  for (const e of ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv', 'html', 'json', 'png', 'docm', 'ppsx', 'ott', 'otp', 'avif', 'py']) assert(fx.includes('sample.' + e), 'missing fixture sample.' + e);
   console.log('LINUX TESTS PASSED (' + L.mimeTypes.length + ' MIME types, ' + fx.length + ' smoke fixtures)');
 })().catch((e) => { console.error(e); process.exit(1); });
