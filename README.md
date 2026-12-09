@@ -22,7 +22,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 
 ## ✨ Highlights
 
-- **Many formats, one app** — PDF, DOCX/DOC, XLSX/XLS/CSV, PPTX, ODT/ODS/ODP, RTF, EPUB, Markdown, HTML, text/JSON/XML and images.
+- **54 file types, one app** — PDF, Word, Excel, PowerPoint (incl. slide shows and templates), OpenDocument, RTF, EPUB, Markdown, HTML, CSV, text/JSON/YAML/XML, source code and images.
 - **Reading tools** — zoom, fit width/page, page navigation, rotate, search, full-screen reading mode, right-click menu.
 - **Material 3 design** — clean flat UI with light and dark themes and theme-matched text selection.
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
@@ -58,18 +58,21 @@ To make DocuView your default app for a type: right-click a file → **Open with
 
 ## 📄 Supported formats
 
+**54 file types.** Everything is shown read-only. Macros and scripts are never run.
+
 | Format | Notes |
 |---|---|
 | PDF | Lazy page rendering, text layer, search, password prompt |
-| DOCX | Pages, tables, images, headers/footers (complex layouts may differ from Word) |
+| DOCX, DOCM, DOTX | Pages, tables, images, headers/footers (complex layouts may differ from Word) |
 | DOC (legacy) | Text only |
-| XLSX, XLS, ODS, CSV, TSV | Sheets, merged cells, column widths, progressive rows (no charts) |
-| PPTX, ODP | Slides (simplified reader as fallback). Legacy `.ppt` is not supported — save as `.pptx` |
-| ODT, RTF | Approximate text, styles, lists, tables |
+| XLSX, XLSM, XLTX, XLS, ODS, OTS, CSV, TSV | Sheets, merged cells, column widths, progressive rows (no charts) |
+| PPTX, PPSX, PPTM, POTX, ODP, OTP | Slides and slide shows (simplified reader as fallback). Legacy `.ppt` is not supported — save as `.pptx` |
+| ODT, OTT, RTF | Approximate text, styles, lists, tables |
 | EPUB | Continuous scroll, chapters, whole-book search (no DRM) |
 | Markdown, HTML | Sanitised / sandboxed, scripts blocked |
-| TXT, LOG, INI, JSON, YAML, XML | Plain text with XML syntax colouring |
-| PNG, JPG, GIF, WEBP, BMP, SVG | Zoom and rotate |
+| TXT, LOG, INI, JSON, YAML, TOML, XML, SRT | Plain text; JSON is pretty-printed; XML, YAML, TOML and INI are colour-coded |
+| JS, TS, CSS, PY, C, CPP, SQL, SH | Syntax colouring for reading code (never executed) |
+| PNG, JPG, JFIF, GIF, WEBP, AVIF, BMP, ICO, SVG | Zoom and rotate |
 
 <details>
 <summary><b>⌨️ Keyboard shortcuts</b></summary>

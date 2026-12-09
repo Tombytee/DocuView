@@ -152,7 +152,7 @@ jobs:
           cat "$DESKTOP"
           grep -q "^MimeType=.*application/pdf" "$DESKTOP" || { echo "desktop entry has no MIME types"; exit 1; }
           EXE=$(command -v docuview || echo /opt/DocuView/docuview)
-          DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 240 xvfb-run -a "$EXE" 2>&1 | tee smoke-deb.log
+          DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 420 xvfb-run -a "$EXE" 2>&1 | tee smoke-deb.log
           grep -q "ALL PASSED" smoke-deb.log
 
       - name: Smoke test (AppImage)
@@ -163,7 +163,7 @@ jobs:
           chmod +x /tmp/DocuView.AppImage
           cd /tmp && ./DocuView.AppImage --appimage-extract >/dev/null
           cd "$GITHUB_WORKSPACE"
-          APPIMAGE=/tmp/DocuView.AppImage DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 240 xvfb-run -a /tmp/squashfs-root/AppRun 2>&1 | tee smoke-appimage.log
+          APPIMAGE=/tmp/DocuView.AppImage DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 420 xvfb-run -a /tmp/squashfs-root/AppRun 2>&1 | tee smoke-appimage.log
           grep -q "ALL PASSED" smoke-appimage.log
 
       - name: Add Linux files to the Release

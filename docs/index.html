@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b57d0">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DocuView: every document, one light viewer">
-<meta property="og:description" content="A fast, private document viewer for Windows and Linux with 31 supported formats and silent automatic updates.">
+<meta property="og:description" content="A fast, private document viewer for Windows and Linux with 54 supported formats and silent automatic updates.">
 <meta property="og:image" content="https://tombytee.github.io/DocuView/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/icon.png" type="image/png">
@@ -468,6 +468,11 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
 .os-tabs button { border: 0; background: transparent; padding: 9px 20px; border-radius: 99px; font-weight: 600; font-size: 15px; color: var(--muted); transition: background .15s, color .15s; }
 .os-tabs button:hover { background: var(--surface2); }
 .os-tabs button[aria-selected="true"] { background: var(--pri); color: var(--pri-ink); }
+.os-switch { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
+.os-switch span { color: var(--muted); padding: 0 8px 0 12px; }
+.os-switch button { border: 0; background: transparent; padding: 7px 16px; border-radius: 99px; font-weight: 600; font-size: 14px; color: var(--muted); transition: background .15s, color .15s; }
+.os-switch button:hover { background: var(--surface2); }
+.os-switch button[aria-pressed="true"] { background: var(--pri); color: var(--pri-ink); }
 #dl[data-os="win"] .lx, #dl[data-os="lin"] .wx { display: none !important; }
 .steps code, .lx-note code { font: 600 .9em var(--font-mono); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 1px 7px; overflow-wrap: anywhere; }
 .lx-note { color: var(--muted); font-size: .95rem; margin-top: 14px; }
@@ -652,8 +657,9 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
         <a class="btn pri dl-link" id="hero-dl" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for <span class="os-name">Windows</span> <small class="v-btn"></small></a>
         <a class="btn ghost" href="#stage">Try it live</a>
       </div>
+      <div class="os-switch" id="hero-os" role="group" aria-label="Choose your system"><span>Download for</span><button type="button" data-os="win" aria-pressed="true">Windows</button><button type="button" data-os="lin" aria-pressed="false">Linux</button></div>
       <div class="fine">
-        <span><svg class="i"><use href="#i-check"/></svg>31 file types</span>
+        <span><svg class="i"><use href="#i-check"/></svg>54 file types</span>
         <span><svg class="i"><use href="#i-check"/></svg>Nothing is uploaded</span>
         <span><svg class="i"><use href="#i-check"/></svg>Updates itself silently</span>
       </div>
@@ -762,7 +768,7 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
       <div class="stat" id="st-rel" hidden><b id="st-rel-n">0</b><span>Releases published</span></div>
       <div class="stat" id="st-dl" hidden><b>0</b><span>Downloads</span></div>
       <div class="stat" id="st-star" hidden><b>0</b><span>GitHub stars</span></div>
-      <div class="stat"><b>31</b><span>File types</span></div>
+      <div class="stat"><b>54</b><span>File types</span></div>
       <div class="stat"><b>0</b><span>Files uploaded, ever</span></div>
     </div>
   </div>
@@ -779,9 +785,9 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
     <div class="bento">
       <article class="card s3 reveal">
         <span class="ico"><svg class="i"><use href="#i-files"/></svg></span>
-        <div class="bignum" id="count" data-to="31">31</div>
+        <div class="bignum" id="count" data-to="54">54</div>
         <h3>file types, one app</h3>
-        <p>PDF, Word, Excel, PowerPoint, OpenDocument, RTF, EPUB, Markdown, HTML, CSV, text, JSON, XML and images.</p>
+        <p>PDF, Word, Excel, PowerPoint, OpenDocument and its templates, RTF, EPUB, Markdown, HTML, CSV, text, JSON, XML, source code and images.</p>
         <div class="mini-chips"><span>.pdf</span><span>.docx</span><span>.xlsx</span><span>.pptx</span><span>.epub</span><span>.md</span><span>.csv</span><span>.rtf</span><span>.png</span><span>+22</span></div>
       </article>
       <article class="card s3 reveal">
@@ -1145,14 +1151,15 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
   /* ---------- formats data ---------- */
   var FORMATS = [
     ['PDF', ['pdf'], 'Lazy page rendering, selectable text, search and password prompt.'],
-    ['Word', ['docx', 'doc'], 'DOCX keeps pages, tables and images. Legacy DOC shows text only.'],
-    ['Spreadsheets', ['xlsx', 'xls', 'ods', 'csv', 'tsv'], 'Multiple sheets, merged cells and large tables loaded in chunks. No charts.'],
-    ['Presentations', ['pptx', 'odp'], 'Slides with text, tables and pictures. Complex effects are simplified.'],
-    ['OpenDocument and RTF', ['odt', 'rtf'], 'Headings, styles, lists and tables, approximated without page layout.'],
+    ['Word', ['docx', 'docm', 'dotx', 'doc'], 'DOCX, macro-enabled DOCM and DOTX templates keep pages, tables and images. Legacy DOC shows text only. Macros are never run.'],
+    ['Spreadsheets', ['xlsx', 'xlsm', 'xltx', 'xls', 'ods', 'ots', 'csv', 'tsv'], 'Multiple sheets, merged cells and large tables loaded in chunks. No charts.'],
+    ['Presentations', ['pptx', 'ppsx', 'pptm', 'potx', 'odp', 'otp'], 'Slides, slide shows and templates with text, tables and pictures. Complex effects are simplified.'],
+    ['OpenDocument and RTF', ['odt', 'ott', 'rtf'], 'Headings, styles, lists and tables, approximated without page layout.'],
     ['Books', ['epub'], 'Continuous scroll, chapters and whole-book search. DRM books cannot be opened.'],
     ['Web and Markdown', ['md', 'markdown', 'html', 'htm'], 'Sanitised Markdown and sandboxed HTML. Scripts and remote content are blocked.'],
-    ['Text and data', ['txt', 'log', 'ini', 'json', 'yml', 'yaml', 'xml'], 'Plain text with XML colouring. Big files load progressively.'],
-    ['Images', ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'], 'Zoom and rotate.']
+    ['Text and data', ['txt', 'log', 'ini', 'json', 'yml', 'yaml', 'xml', 'toml', 'srt'], 'Plain text, pretty-printed JSON and colour-coded XML, YAML and TOML. Big files load progressively.'],
+    ['Source code', ['js', 'ts', 'css', 'py', 'c', 'cpp', 'sql', 'sh'], 'Syntax colouring for reading code. Files are only displayed, never run.'],
+    ['Images', ['png', 'jpg', 'jpeg', 'jfif', 'gif', 'webp', 'avif', 'bmp', 'ico', 'svg'], 'Zoom and rotate.']
   ];
   $('#fgrid').innerHTML = FORMATS.map(function (f) {
     return '<article class="fcard reveal"><h3>' + esc(f[0]) + '</h3><div class="ex">' + f[1].map(function (e) { return '<span>.' + e + '</span>'; }).join('') + '</div><p>' + esc(f[2]) + '</p></article>';
@@ -1659,14 +1666,16 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
     var eff = chosenOS || (detectOS() === 'lin' && hasLin ? 'lin' : 'win');
     $('#dl').dataset.os = eff;
     $$('#os-tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.os === eff)); });
-    var lin = eff === 'lin' && hasLin;
+    $$('#hero-os button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.os === eff)); });
+    var lin = eff === 'lin';   // an explicit choice is always honoured; without Linux files it links to the release page
     var main = lin ? (dlInfo.appimg || dlInfo.deb) : dlInfo.setup;
     var href = dlInfo.ready ? (main ? safeUrl(main.browser_download_url, dlInfo.page) : dlInfo.page) : null;
     $$('.os-name').forEach(function (e) { e.textContent = lin ? 'Linux' : 'Windows'; });
     $$('.v-btn').forEach(function (e) { e.textContent = dlInfo.ready ? 'v' + dlInfo.v + (main ? ' · ' + fmtSize(main.size) : '') : ''; });
     if (href) $$('.dl-link:not(.file)').forEach(function (a) { a.href = href; });
   }
-  $$('#os-tabs button').forEach(function (b) { b.addEventListener('click', function () { applyOS(b.dataset.os); }); });
+  $$('#os-tabs button, #hero-os button').forEach(function (b) { b.addEventListener('click', function () { applyOS(b.dataset.os); }); });
+  applyOS(null);   // visitors on Linux see the Linux button first as soon as the release info is in
 
   function render(list) {
     var rels = (list || []).filter(function (r) { return !r.draft && !r.prerelease; });
