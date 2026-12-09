@@ -1,5 +1,13 @@
 name: Build and release
 
+# AUTOMATIC: jab bhi main branch par files commit hoti hain, ye package.json ka version dekhta hai.
+#  - Job 1 (Windows): agar GitHub par us version ka Release (vX.Y.Z) nahi hai -> build karke Release banata hai
+#    aur 4 files (Setup, blockmap, latest.yml, Portable) khud upload karta hai.
+#  - Job 2 (Linux): Windows ke baad chalta hai. Linux build banata hai (AppImage + deb), pehle usko
+#    real window me test karta hai (smoke test), phir usi Release me 3 files jodta hai
+#    (AppImage, deb, latest-linux.yml). Agar Release me Linux files pehle se hain -> kuch nahi karta.
+#  - Agar Release pehle se poora hai -> kuch nahi hota.
+# Manual "Run workflow": sirf test build, Release par kuch upload nahi hota.
 on:
   workflow_dispatch:
   push:
@@ -14,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    name: Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,3 +85,104 @@ jobs:
             dist/DocuView-Setup-*.exe.blockmap
             dist/DocuView-Portable-*.exe
             dist/latest.yml
+
+  linux:
+    name: Linux
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Decide what to do
+        id: chk
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "App version: $VERSION"
+          PUBLISH=false; BUILD=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BUILD=true
+          elif ! gh release view "v$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "No release v$VERSION - nothing to add Linux files to."
+          elif gh release view "v$VERSION" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -q '^latest-linux.yml$'; then
+            echo "Release v$VERSION already has Linux files - nothing to do."
+          else
+            echo "Release v$VERSION has no Linux files yet - building and adding them."
+            PUBLISH=true; BUILD=true
+          fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - if: steps.chk.outputs.build == 'true'
+        run: npm install
+      - if: steps.chk.outputs.build == 'true'
+        run: npm test
+
+      - name: Build Linux packages
+        if: steps.chk.outputs.build == 'true'
+        run: npm run dist:linux
+
+      - name: Check generated files
+        if: steps.chk.outputs.build == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ls -la dist
+          for f in "DocuView-Linux-$VERSION.AppImage" "DocuView-Linux-$VERSION.deb" "latest-linux.yml"; do
+            test -f "dist/$f" || { echo "MISSING: $f"; exit 1; }
+          done
+          grep -q "version: $VERSION" dist/latest-linux.yml || { echo "latest-linux.yml version mismatch"; exit 1; }
+          grep -q "AppImage" dist/latest-linux.yml || { echo "latest-linux.yml has no AppImage"; exit 1; }
+
+      # Real test of the packaged app: install the .deb, then open sample PDF/Word/Excel/PowerPoint/... files
+      # in the real window (virtual screen). Any file that fails to render fails the job.
+      - name: Smoke test (.deb installed)
+        if: steps.chk.outputs.build == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          sudo apt-get update
+          sudo apt-get install -y xvfb "./dist/DocuView-Linux-$VERSION.deb"
+          DESKTOP=$(find /usr/share/applications -iname 'docuview*.desktop' | head -n1)
+          test -n "$DESKTOP" || { echo "desktop entry missing"; exit 1; }
+          cat "$DESKTOP"
+          grep -q "^MimeType=.*application/pdf" "$DESKTOP" || { echo "desktop entry has no MIME types"; exit 1; }
+          EXE=$(command -v docuview || echo /opt/DocuView/docuview)
+          DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 240 xvfb-run -a "$EXE" 2>&1 | tee smoke-deb.log
+          grep -q "ALL PASSED" smoke-deb.log
+
+      - name: Smoke test (AppImage)
+        if: steps.chk.outputs.build == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          cp "dist/DocuView-Linux-$VERSION.AppImage" /tmp/DocuView.AppImage
+          chmod +x /tmp/DocuView.AppImage
+          cd /tmp && ./DocuView.AppImage --appimage-extract >/dev/null
+          cd "$GITHUB_WORKSPACE"
+          APPIMAGE=/tmp/DocuView.AppImage DOCUVIEW_SMOKE=1 DOCUVIEW_SMOKE_DIR="$PWD/tests/fixtures" timeout 240 xvfb-run -a /tmp/squashfs-root/AppRun 2>&1 | tee smoke-appimage.log
+          grep -q "ALL PASSED" smoke-appimage.log
+
+      - name: Add Linux files to the Release
+        if: steps.chk.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          gh release upload "v$VERSION" \
+            "dist/DocuView-Linux-$VERSION.AppImage" \
+            "dist/DocuView-Linux-$VERSION.deb" \
+            dist/latest-linux.yml \
+            --clobber --repo "${{ github.repository }}"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.chk.outputs.build == 'true'
+        with:
+          name: DocuView-Linux
+          path: |
+            dist/DocuView-Linux-*.AppImage
+            dist/DocuView-Linux-*.deb
+            dist/latest-linux.yml
