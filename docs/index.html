@@ -468,11 +468,6 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
 .os-tabs button { border: 0; background: transparent; padding: 9px 20px; border-radius: 99px; font-weight: 600; font-size: 15px; color: var(--muted); transition: background .15s, color .15s; }
 .os-tabs button:hover { background: var(--surface2); }
 .os-tabs button[aria-selected="true"] { background: var(--pri); color: var(--pri-ink); }
-.os-switch { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 14px; }
-.os-switch span { color: var(--muted); padding: 0 8px 0 12px; }
-.os-switch button { border: 0; background: transparent; padding: 7px 16px; border-radius: 99px; font-weight: 600; font-size: 14px; color: var(--muted); transition: background .15s, color .15s; }
-.os-switch button:hover { background: var(--surface2); }
-.os-switch button[aria-pressed="true"] { background: var(--pri); color: var(--pri-ink); }
 #dl[data-os="win"] .lx, #dl[data-os="lin"] .wx { display: none !important; }
 .steps code, .lx-note code { font: 600 .9em var(--font-mono); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 1px 7px; overflow-wrap: anywhere; }
 .lx-note { color: var(--muted); font-size: .95rem; margin-top: 14px; }
@@ -657,7 +652,6 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
         <a class="btn pri dl-link" id="hero-dl" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for <span class="os-name">Windows</span> <small class="v-btn"></small></a>
         <a class="btn ghost" href="#stage">Try it live</a>
       </div>
-      <div class="os-switch" id="hero-os" role="group" aria-label="Choose your system"><span>Download for</span><button type="button" data-os="win" aria-pressed="true">Windows</button><button type="button" data-os="lin" aria-pressed="false">Linux</button></div>
       <div class="fine">
         <span><svg class="i"><use href="#i-check"/></svg>31 file types</span>
         <span><svg class="i"><use href="#i-check"/></svg>Nothing is uploaded</span>
@@ -1665,16 +1659,14 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
     var eff = chosenOS || (detectOS() === 'lin' && hasLin ? 'lin' : 'win');
     $('#dl').dataset.os = eff;
     $$('#os-tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.os === eff)); });
-    $$('#hero-os button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.os === eff)); });
-    var lin = eff === 'lin';   // an explicit choice is always honoured; without Linux files it links to the release page
+    var lin = eff === 'lin' && hasLin;
     var main = lin ? (dlInfo.appimg || dlInfo.deb) : dlInfo.setup;
     var href = dlInfo.ready ? (main ? safeUrl(main.browser_download_url, dlInfo.page) : dlInfo.page) : null;
     $$('.os-name').forEach(function (e) { e.textContent = lin ? 'Linux' : 'Windows'; });
     $$('.v-btn').forEach(function (e) { e.textContent = dlInfo.ready ? 'v' + dlInfo.v + (main ? ' · ' + fmtSize(main.size) : '') : ''; });
     if (href) $$('.dl-link:not(.file)').forEach(function (a) { a.href = href; });
   }
-  $$('#os-tabs button, #hero-os button').forEach(function (b) { b.addEventListener('click', function () { applyOS(b.dataset.os); }); });
-  applyOS(null);   // visitors on Linux see the Linux button first as soon as the release info is in
+  $$('#os-tabs button').forEach(function (b) { b.addEventListener('click', function () { applyOS(b.dataset.os); }); });
 
   function render(list) {
     var rels = (list || []).filter(function (r) { return !r.draft && !r.prerelease; });
