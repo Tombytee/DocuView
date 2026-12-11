@@ -596,6 +596,22 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
   h1.title .sel { background-size: 100% 100%; }
   .pre { opacity: 1; transform: none; }
 }
+
+/* ===== Custom cursor (desktop mouse only; the system cursor stays on touch screens and until the mouse first moves) ===== */
+.cur-dot, .cur-ring { position: fixed; left: 0; top: 0; z-index: 100000; pointer-events: none; opacity: 0; will-change: transform; }
+.cur-dot { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--cur, var(--pri)); transition: opacity .2s, width .18s, height .18s, margin .18s, border-radius .18s, background-color .15s; }
+.cur-ring { width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--cur, var(--pri)) 75%, transparent); transition: opacity .2s, width .22s cubic-bezier(.2,.7,.2,1), height .22s cubic-bezier(.2,.7,.2,1), margin .22s cubic-bezier(.2,.7,.2,1), background-color .2s, border-color .15s, border-radius .2s; }
+html.cur-on, html.cur-on * { cursor: none !important; }
+html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
+.cur-ring.is-link { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: color-mix(in srgb, var(--cur, var(--pri)) 14%, transparent); border-color: transparent; }
+.cur-dot.is-link { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
+.cur-ring.is-zoom { width: 72px; height: 72px; margin: -36px 0 0 -36px; background: color-mix(in srgb, var(--cur, var(--pri)) 12%, transparent); }
+.cur-ring.is-press { width: 28px; height: 28px; margin: -14px 0 0 -14px; background: color-mix(in srgb, var(--cur, var(--pri)) 22%, transparent); }
+.cur-ring.is-link.is-press { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+.cur-dot.is-text { width: 2px; height: 24px; margin: -12px 0 0 -1px; border-radius: 2px; }
+.cur-ring.is-text { opacity: 0 !important; }
+.cur-dot.is-on-pri, .cur-ring.is-on-pri { --cur: var(--pri-ink); }
+@media (prefers-reduced-motion: reduce) { .cur-dot, .cur-ring { transition: none; } }
 </style>
 </head>
 <body>
@@ -1775,6 +1791,71 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
   })();
   load();
   loadRepo();
+})();
+</script>
+<script>
+/* Custom cursor: a dot that follows the mouse and a soft ring that trails it. Desktop mice only; reduced-motion users get no trailing. */
+(function () {
+  if (!window.matchMedia || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  var root = document.documentElement, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var dot = document.createElement('div'), ring = document.createElement('div');
+  dot.className = 'cur-dot'; ring.className = 'cur-ring';
+  dot.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true');
+  document.body.append(ring, dot);
+  var x = -100, y = -100, rx = -100, ry = -100, raf = 0, last = null, pressed = false;
+  var LINK = 'a[href],button,summary,label,select,[role="button"],[role="tab"],input[type="checkbox"],input[type="range"],input[type="radio"],.chip,.file';
+  var TEXT = 'input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):not([type="button"]),textarea,[contenteditable="true"]';
+  var cache = new WeakMap();
+  function rgb(c) { var m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; var p = m[1].split(/[ ,\/]+/).map(parseFloat); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 && !isNaN(p[3]) ? p[3] : 1 }; }
+  // The cursor is brand blue; over a blue surface (primary buttons, the download banner) it switches to white so it never disappears.
+  function onPrimary(el) {
+    if (cache.has(el)) return cache.get(el);
+    var pri = rgb(getComputedStyle(root).getPropertyValue('--pri').trim().startsWith('#') ? hexToRgb(getComputedStyle(root).getPropertyValue('--pri').trim()) : 'rgb(11,87,208)') || { r: 11, g: 87, b: 208 };
+    var n = el, res = false, depth = 0;
+    while (n && n.nodeType === 1 && depth++ < 8) {
+      var c = rgb(getComputedStyle(n).backgroundColor);
+      if (c && c.a > 0.6) { res = Math.abs(c.r - pri.r) + Math.abs(c.g - pri.g) + Math.abs(c.b - pri.b) < 70; break; }
+      n = n.parentElement;
+    }
+    cache.set(el, res); return res;
+  }
+  function hexToRgb(h) { var v = h.replace('#', ''); if (v.length === 3) v = v.replace(/./g, '$&$&'); var n = parseInt(v, 16); return 'rgb(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ')'; }
+  function setState(t) {
+    if (t === last) return; last = t;
+    var link = t && t.closest && t.closest(LINK), text = t && t.closest && t.closest(TEXT), zoom = t && t.closest && t.closest('.pane .window');
+    var pri = t && t.nodeType === 1 && onPrimary(t);
+    dot.classList.toggle('is-link', !!(link || zoom) && !text);
+    ring.classList.toggle('is-link', !!link && !text);
+    ring.classList.toggle('is-zoom', !!zoom && !link);
+    dot.classList.toggle('is-text', !!text);
+    ring.classList.toggle('is-text', !!text);
+    dot.classList.toggle('is-on-pri', !!pri); ring.classList.toggle('is-on-pri', !!pri);
+  }
+  function loop() {
+    var k = reduce ? 1 : 0.22;
+    rx += (x - rx) * k; ry += (y - ry) * k;
+    ring.style.transform = 'translate3d(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px,0)';
+    if (Math.abs(x - rx) > 0.1 || Math.abs(y - ry) > 0.1) raf = requestAnimationFrame(loop); else raf = 0;
+  }
+  function move(e) {
+    if (e.pointerType && e.pointerType !== 'mouse') { root.classList.remove('cur-on', 'cur-show'); return; }
+    if (!root.classList.contains('cur-on')) { root.classList.add('cur-on'); rx = e.clientX; ry = e.clientY; }
+    root.classList.add('cur-show');
+    x = e.clientX; y = e.clientY;
+    dot.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    setState(e.target);
+    if (!raf) raf = requestAnimationFrame(loop);
+  }
+  document.addEventListener('pointermove', move, { passive: true });
+  document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { pressed = true; ring.classList.add('is-press'); } }, { passive: true });
+  document.addEventListener('pointerup', function () { pressed = false; ring.classList.remove('is-press'); }, { passive: true });
+  document.addEventListener('pointerleave', function () { root.classList.remove('cur-show'); }, true);
+  document.documentElement.addEventListener('mouseleave', function () { root.classList.remove('cur-show'); });
+  document.documentElement.addEventListener('mouseenter', function () { if (root.classList.contains('cur-on')) root.classList.add('cur-show'); });
+  window.addEventListener('blur', function () { root.classList.remove('cur-show'); });
+  // after a theme change or a scroll the element under the pointer may be different: re-evaluate
+  new MutationObserver(function () { cache = new WeakMap(); last = null; }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  window.addEventListener('scroll', function () { last = null; }, { passive: true });
 })();
 </script>
 </body>
