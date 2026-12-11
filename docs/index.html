@@ -206,28 +206,28 @@ kbd { font: 500 13px var(--font-mono); padding: 4px 9px; border-radius: 8px; bor
 .note { margin-top: 20px; color: var(--muted); font-size: 14.5px; }
 
 /* ---------- download ---------- */
-.dl { background: var(--surface); border: 1px solid var(--line); border-radius: 32px; padding: clamp(24px, 4vw, 48px); box-shadow: var(--shadow); display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(24px, 4vw, 56px); position: relative; overflow: hidden; }
+.dl { background: var(--surface); border: 1px solid var(--line); border-radius: 32px; padding: clamp(20px, 3vw, 36px); box-shadow: var(--shadow); display: grid; grid-template-columns: 1fr 1fr; gap: clamp(20px, 3.4vw, 44px); position: relative; overflow: hidden; }
 .dl::before { content: ""; position: absolute; right: -120px; top: -120px; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--pri) 20%, transparent), transparent); pointer-events: none; }
 .dl > * { min-width: 0; position: relative; }
 .ver { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-.ver .num { font: 800 clamp(3rem, 8vw, 5.4rem)/1 var(--font-display); letter-spacing: -.04em; }
+.ver .num { font: 800 clamp(2.6rem, 6vw, 4rem)/1 var(--font-display); letter-spacing: -.04em; }
 .ver .num small { font-size: .45em; color: var(--muted); font-weight: 600; margin-right: 2px; }
 .badge { font: 500 13px var(--font-mono); padding: 5px 12px; border-radius: 99px; background: var(--pri-soft); color: var(--pri); }
-.when { color: var(--muted); font-size: 1rem; margin-top: 6px; }
-.files { display: grid; gap: 12px; margin-top: 26px; }
-.file { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); text-decoration: none !important; transition: transform .15s, border-color .15s, background .15s; }
+.when { color: var(--muted); font-size: .95rem; margin-top: 4px; }
+.files { display: grid; gap: 10px; margin-top: 18px; }
+.file { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); text-decoration: none !important; transition: transform .15s, border-color .15s, background .15s; }
 .file:hover { transform: translateY(-2px); border-color: var(--pri); }
 .file.main { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--pri) 80%, transparent); }
 .file .ft { flex: 1; min-width: 0; }
 .file b { display: block; font-size: 1.06rem; }
 .file small { display: block; font-size: 13.5px; opacity: .8; overflow-wrap: anywhere; }
 .file .i { width: 26px; height: 26px; }
-.steps { margin: 26px 0 0; padding: 0; list-style: none; display: grid; gap: 14px; }
-.steps li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; color: var(--muted); font-size: 15.5px; }
-.steps li::before { counter-increment: s; content: counter(s); width: 34px; height: 34px; border-radius: 50%; background: var(--pri-soft); color: var(--pri); font: 700 15px/34px var(--font-display); text-align: center; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.steps li::before { counter-increment: s; content: counter(s); width: 28px; height: 28px; border-radius: 50%; background: var(--pri-soft); color: var(--pri); font: 700 13.5px/28px var(--font-display); text-align: center; }
 .steps { counter-reset: s; }
 .steps b { color: var(--ink); }
-.notes-box { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; padding: 24px; max-height: 420px; overflow: auto; }
+.notes-box { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; padding: 18px 22px; overflow: auto; flex: 1 1 0; min-height: 170px; }
 .notes-box h4 { margin: 0 0 12px; font: 700 13px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--pri); }
 .md { font-size: 15.5px; line-height: 1.6; color: var(--ink); }
 .md > * + * { margin-top: 12px; }
@@ -237,7 +237,11 @@ kbd { font: 500 13px var(--font-mono); padding: 4px 9px; border-radius: 8px; bor
 .md code { font: 500 .88em var(--font-mono); background: var(--surface); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; overflow-wrap: anywhere; }
 .md blockquote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--pri); background: var(--surface); border-radius: 0 10px 10px 0; color: var(--muted); }
 .md a { text-decoration: underline; text-underline-offset: 3px; }
-.dl-right { display: flex; flex-direction: column; gap: 18px; }
+.dl-right { display: flex; flex-direction: column; gap: 14px; }
+.howto { background: var(--surface2); border: 1px solid var(--line); border-radius: 20px; padding: 16px 20px; }
+.howto h4 { margin: 0 0 12px; font: 700 12.5px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--pri); }
+.howto .lx-note { margin: 0; }
+@media (max-width: 900px) { .notes-box { flex: none; max-height: 240px; } }
 .skeleton { background: linear-gradient(90deg, var(--surface2) 25%, var(--line) 50%, var(--surface2) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 10px; color: transparent !important; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .loading .md { min-height: 120px; }
@@ -476,8 +480,8 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
 .btn.inv:hover { transform: translateY(-1px); box-shadow: 0 10px 28px -8px rgba(0,0,0,.4); }
 
 /* ---------- OS switch in the download card ---------- */
-.os-tabs { display: inline-flex; gap: 6px; padding: 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); margin-top: 22px; }
-.os-tabs button { border: 0; background: transparent; padding: 9px 20px; border-radius: 99px; font-weight: 600; font-size: 15px; color: var(--muted); transition: background .15s, color .15s; }
+.os-tabs { display: inline-flex; gap: 6px; padding: 5px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); margin-top: 16px; }
+.os-tabs button { border: 0; background: transparent; padding: 8px 20px; border-radius: 99px; font-weight: 600; font-size: 15px; color: var(--muted); transition: background .15s, color .15s; }
 .os-tabs button:hover { background: var(--surface2); }
 .os-tabs button[aria-selected="true"] { background: var(--pri); color: var(--pri-ink); }
 .os-switch { display: inline-flex; align-items: center; gap: 2px; margin: 0 0 -8px; padding: 4px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); }
@@ -988,23 +992,25 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
             <svg class="i"><use href="#i-down"/></svg><span class="ft"><b>.deb package</b><small id="deb-meta">For Ubuntu, Debian and Mint. Update by hand</small></span><svg class="i"><use href="#i-chev"/></svg>
           </a>
         </div>
-        <ol class="steps lx">
-          <li><span><b>AppImage:</b> download it, then make it runnable: right-click, <b>Properties</b>, <b>Allow executing as program</b> (or run <code>chmod +x DocuView-Linux-*.AppImage</code>) and double-click it.</span></li>
-          <li><span><b>.deb:</b> install it with <code>sudo apt install ./DocuView-Linux-*.deb</code>, then open DocuView from your app menu.</span></li>
-          <li><span>Open any file with <b>Open with, DocuView</b>. The AppImage updates itself; for the .deb, download the new version when it is released.</span></li>
-        </ol>
-        <p class="lx-note lx" id="lx-none" hidden>The Linux build is not part of this release yet. It is added to the release page a few minutes after the Windows files.</p>
-        <ol class="steps wx">
-          <li><span><b>Download the installer</b> and run it. It installs for your user, no admin rights needed.</span></li>
-          <li><span>If Windows SmartScreen warns you (the app is not code-signed yet), choose <b>More info</b>, then <b>Run anyway</b>.</span></li>
-          <li><span>Open any file with <b>Open with, DocuView</b>. Later versions install themselves.</span></li>
-        </ol>
         <p class="err" id="err" hidden></p>
       </div>
       <div class="dl-right">
         <div class="notes-box">
           <h4 id="notes-title">What's new</h4>
           <div class="md" id="notes"><p class="skeleton">Loading the latest release notes from GitHub</p></div>
+        </div>
+        <div class="howto"><h4>How to install</h4>
+          <ol class="steps lx">
+          <li><span><b>AppImage:</b> download it, then make it runnable: right-click, <b>Properties</b>, <b>Allow executing as program</b> (or run <code>chmod +x DocuView-Linux-*.AppImage</code>) and double-click it.</span></li>
+          <li><span><b>.deb:</b> install it with <code>sudo apt install ./DocuView-Linux-*.deb</code>, then open DocuView from your app menu.</span></li>
+          <li><span>Open any file with <b>Open with, DocuView</b>. The AppImage updates itself; for the .deb, download the new version when it is released.</span></li>
+        </ol>
+          <p class="lx-note lx" id="lx-none" hidden>The Linux build is not part of this release yet. It is added to the release page a few minutes after the Windows files.</p>
+          <ol class="steps wx">
+          <li><span><b>Download the installer</b> and run it. It installs for your user, no admin rights needed.</span></li>
+          <li><span>If Windows SmartScreen warns you (the app is not code-signed yet), choose <b>More info</b>, then <b>Run anyway</b>.</span></li>
+          <li><span>Open any file with <b>Open with, DocuView</b>. Later versions install themselves.</span></li>
+        </ol>
         </div>
         <a class="btn ghost sm" id="all-link" href="https://github.com/Tombytee/DocuView/releases" style="align-self:flex-start">All releases on GitHub</a>
       </div>
