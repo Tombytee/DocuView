@@ -297,11 +297,15 @@ function setZoom(z, mode = 'fixed') {
   const c = state.ctrl;
   if (!c || !c.zoomable) return;
   z = Math.min(c.maxZoom || 5, Math.max(c.minZoom || 0.25, z));
+  // Remember which part of the document is in the middle of the window, so zooming keeps looking at the same spot
+  // (both directions; previously only the vertical position was restored and the view drifted to the left edge).
   const ratio = viewer.scrollHeight ? viewer.scrollTop / viewer.scrollHeight : 0;
+  const cx = viewer.scrollWidth ? (viewer.scrollLeft + viewer.clientWidth / 2) / viewer.scrollWidth : 0.5;
   state.zoom = z;
   state.mode = mode;
   c.applyZoom(z);
   if (!c.keepsScroll) viewer.scrollTop = ratio * viewer.scrollHeight;
+  viewer.scrollLeft = Math.max(0, cx * viewer.scrollWidth - viewer.clientWidth / 2);
   $('#zoom-label').textContent = Math.round(z * 100) + '%';
 }
 function zoomStep(dir) {

@@ -1,6 +1,6 @@
 {
   "name": "docuview",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "A lightweight, modern document viewer for Windows and Linux",
   "main": "src/main/main.js",
   "author": "Subham Kumar Prusty",
@@ -10,7 +10,7 @@
     "start": "npm run vendor && electron .",
     "dist": "npm run vendor && electron-builder --win nsis portable --x64 --publish never",
     "dist:linux": "npm run vendor && electron-builder --linux AppImage deb --x64 --publish never",
-    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs",
+    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/zoom.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs",
     "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always"
   },
   "dependencies": {

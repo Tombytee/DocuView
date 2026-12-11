@@ -1,4 +1,4 @@
-import { UserError, el, toAB, trackPages, domController, loadLib } from '../util.js';
+import { UserError, el, toAB, trackPages, domController, loadLib, availSize } from '../util.js';
 import { parsePptx, parseOdp, renderSlides } from '../lib/slides.js';
 
 async function simplified(file, viewer, ctx, host, urls) {
@@ -50,8 +50,8 @@ export async function render(file, viewer, ctx) {
       const w = cards[0].offsetWidth || 960;
       const h = cards[0].offsetHeight || 540;
       host.style.zoom = prev;
-      const byW = (viewer.clientWidth - 48) / w;
-      return mode === 'page' ? Math.min(byW, (viewer.clientHeight - 32) / h) : byW;
+      const byW = availSize(viewer).w / w;
+      return mode === 'page' ? Math.min(byW, availSize(viewer).h / h) : byW;
     },
     destroy() { stop(); urls.forEach((u) => URL.revokeObjectURL(u)); },
   });

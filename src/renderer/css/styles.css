@@ -181,7 +181,9 @@ h1 { font: 400 28px/1.3 var(--font-display); margin: 8px 0 18px; }
 .md-body th, .md-body td, .odf-body td, .odf-body th, .rtf-body td { border: 1px solid #d5d8e2; padding: 6px 12px; }
 .md-body img, .odf-body img { max-width: 100%; }
 .rtf-body, .odf-body { width: 840px; padding: 60px 68px; line-height: 1.55; font-size: 14.5px; }
-.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+/* width:max-content + min-width:100% keeps pages centred when narrower than the window, but lets the box grow with the
+   widest page. Without it, pages wider than the window overflowed to BOTH sides and the left half could never be scrolled to. */
+.pdf-pages { display: flex; flex-direction: column; align-items: center; gap: 12px; width: max-content; min-width: 100%; }
 .pdf-page { position: relative; background: #fff; box-shadow: var(--paper-shadow); flex: none; overflow: hidden; }
 .pdf-page canvas { display: block; }
 .pdf-page .textLayer { position: absolute; inset: 0; overflow: hidden; line-height: 1; }
@@ -208,7 +210,7 @@ h1 { font: 400 28px/1.3 var(--font-display); margin: 8px 0 18px; }
 .odf-table { border-collapse: collapse; } .odf-table td { border: 1px solid #ccc; padding: 4px 8px; }
 .html-frame { border: 0; background: #fff; display: block; box-shadow: var(--paper-shadow); }
 .epub-host { height: 100%; background: #fff; margin: 0 auto; max-width: 980px; box-shadow: var(--paper-shadow); }
-.img-host { display: grid; place-items: center; min-height: 100%; }
+.img-host { display: grid; place-items: center; min-height: 100%; width: max-content; min-width: 100%; }
 .img-host img { max-width: none; box-shadow: var(--paper-shadow); background: #fff; }
 .sentinel { height: 1px; }
 

@@ -1,4 +1,4 @@
-import { UserError, el, toAB, trackPages, domController, loadLib } from '../util.js';
+import { UserError, el, toAB, trackPages, domController, loadLib, availSize } from '../util.js';
 
 export async function render(file, viewer, ctx) {
   await loadLib('docx');
@@ -32,8 +32,8 @@ export async function render(file, viewer, ctx) {
       const w = pages[0].offsetWidth || 1;
       const h = pages[0].offsetHeight || 1;
       host.style.zoom = prev;
-      const byW = (viewer.clientWidth - 48) / w;
-      return mode === 'page' ? Math.min(byW, (viewer.clientHeight - 32) / h) : byW;
+      const byW = availSize(viewer).w / w;
+      return mode === 'page' ? Math.min(byW, availSize(viewer).h / h) : byW;
     },
     destroy() { stop(); },
   });

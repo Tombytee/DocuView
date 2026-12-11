@@ -1,4 +1,4 @@
-import { UserError, el, MIME } from '../util.js';
+import { UserError, el, MIME, availSize } from '../util.js';
 
 export async function render(file, viewer) {
   const url = URL.createObjectURL(new Blob([file.data], { type: MIME[file.ext] || 'image/png' }));
@@ -35,8 +35,8 @@ export async function render(file, viewer) {
     applyZoom(s) { z = s; layout(); },
     fit(mode) {
       const sw = rot % 180 ? nh : nw, sh = rot % 180 ? nw : nh;
-      const byW = (viewer.clientWidth - 48) / sw;
-      return mode === 'page' ? Math.min(byW, (viewer.clientHeight - 32) / sh) : byW;
+      const byW = availSize(viewer).w / sw;
+      return mode === 'page' ? Math.min(byW, availSize(viewer).h / sh) : byW;
     },
     rotate(d) { rot = (rot + d + 360) % 360; layout(); },
     destroy() { URL.revokeObjectURL(url); },

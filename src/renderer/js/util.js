@@ -82,6 +82,17 @@ export function trackPages(root, els, cb) {
 }
 
 /** Standard controller for documents rendered into a DOM host (zoomed with CSS zoom). */
+// Space really available for content inside a scroll container (its client box minus its own padding).
+// Fit-to-width / fit-to-page used fixed constants before, which was a few px off and caused a stray scrollbar.
+export function availSize(el) {
+  const cs = getComputedStyle(el);
+  const f = (v) => parseFloat(v) || 0;
+  return {
+    w: Math.max(100, el.clientWidth - f(cs.paddingLeft) - f(cs.paddingRight) - 1),
+    h: Math.max(100, el.clientHeight - f(cs.paddingTop) - f(cs.paddingBottom)),
+  };
+}
+
 export function domController(viewer, host, extra = {}) {
   return {
     zoomable: true,
@@ -94,7 +105,7 @@ export function domController(viewer, host, extra = {}) {
       host.style.zoom = 1;
       const w = host.scrollWidth || host.offsetWidth || 1;
       host.style.zoom = prev;
-      return (viewer.clientWidth - 48) / w;
+      return availSize(viewer).w / w;
     },
     destroy() {},
     ...extra,

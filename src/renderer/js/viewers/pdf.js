@@ -1,4 +1,4 @@
-import { UserError, el, loadLib } from '../util.js';
+import { UserError, el, loadLib, availSize } from '../util.js';
 
 const BASE = (p) => new URL(p, location.href).href;
 
@@ -163,6 +163,7 @@ export async function render(file, viewer, ctx) {
   function relayout() {
     const cur = entries[state.page - 1];
     const frac = cur.div.offsetHeight ? (viewer.scrollTop - cur.div.offsetTop) / cur.div.offsetHeight : 0;
+    const cx = viewer.scrollWidth ? (viewer.scrollLeft + viewer.clientWidth / 2) / viewer.scrollWidth : 0.5;
     for (const e of entries) {
       sizeEntry(e);
       if (e.rendered || e.rendering) {
@@ -171,6 +172,7 @@ export async function render(file, viewer, ctx) {
       }
     }
     viewer.scrollTop = cur.div.offsetTop + frac * cur.div.offsetHeight;
+    viewer.scrollLeft = Math.max(0, cx * viewer.scrollWidth - viewer.clientWidth / 2);
     pump();
   }
 
@@ -239,8 +241,8 @@ export async function render(file, viewer, ctx) {
     applyZoom(z) { zoom = z; relayout(); },
     fit(mode) {
       const d = dispDims(entries[state.page - 1]);
-      const byW = (viewer.clientWidth - 48) / (d.w * CSS_PER_PT);
-      if (mode === 'page') return Math.min(byW, (viewer.clientHeight - 32) / (d.h * CSS_PER_PT));
+      const byW = availSize(viewer).w / (d.w * CSS_PER_PT);
+      if (mode === 'page') return Math.min(byW, availSize(viewer).h / (d.h * CSS_PER_PT));
       return byW;
     },
     goto(n) {
