@@ -107,9 +107,18 @@ src/renderer/   UI (index.html, css/, js/app.js)
 build/          icons and the Windows installer script (Open with registration)
 src/main/smoke.js  CI-only self test used by the Linux build
 scripts/        copies browser libraries from node_modules at build time
-tests/          logic, updater, Windows-association and Linux packaging tests (+ fixtures/ for the smoke test)
+tests/          logic, updater, feedback, Windows-association and Linux packaging tests (+ fixtures/ for the smoke test)
 ```
 </details>
+
+## 🐞 Feedback and bug reports
+
+Found a bug, have an idea, or a question? Use the built-in form: **Settings → Help & feedback** (or press `F1`). It opens a ready-filled GitHub issue in your browser, and you send it with one click.
+
+- You see exactly what will be sent before it goes. Nothing is sent automatically.
+- File names, folders and document contents are never included. Only the app version, your system version and, if you allow it, the type of file (for example `.pdf`).
+- If a file will not open, the error screen has a **Report this problem** button.
+- No GitHub account? Copy the report and send it to the developer on Instagram or Threads, or [open an issue](https://github.com/Tombytee/DocuView/issues/new) directly.
 
 ## 💖 Support DocuView
 
