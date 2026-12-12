@@ -191,6 +191,10 @@ kbd { font: 500 13px var(--font-mono); padding: 4px 9px; border-radius: 8px; bor
 .tabs button:hover { background: var(--surface2); }
 .tabs button[aria-selected="true"] { background: var(--pri); color: var(--pri-ink); }
 .showcase .window { max-width: 1040px; margin-inline: auto; }
+.showcase .tabs { margin-bottom: 18px; }
+.showcase .caption { margin-top: 14px; }
+/* On desktop screens the screenshot is sized so tabs + screenshot + caption fit one screen height */
+@media (min-width: 901px) { .showcase .window { width: clamp(560px, calc((100svh - 270px) * 1.5), 1040px); } }
 .pane[hidden] { display: none; }
 .pane { animation: fade .35s ease-out; }
 @keyframes fade { from { opacity: 0; transform: translateY(8px); } }
@@ -615,6 +619,13 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
 .cur-dot.is-text { width: 2px; height: 24px; margin: -12px 0 0 -1px; border-radius: 2px; }
 .cur-ring.is-text { opacity: 0 !important; }
 .cur-dot.is-on-pri, .cur-ring.is-on-pri { --cur: var(--pri-ink); }
+.cur-ring.is-zoom::after { content: attr(data-label); position: absolute; inset: 0; display: grid; place-items: center; font: 600 12.5px var(--font-body); letter-spacing: .02em; color: var(--cur, var(--pri)); }
+.cur-dot.is-zoom { opacity: 0 !important; }
+.cur-ring.is-disabled { opacity: .45 !important; }
+.cur-pulse { position: fixed; left: 0; top: 0; z-index: 99999; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--cur, var(--pri)); pointer-events: none; opacity: 0; animation: cur-pulse .5s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes cur-pulse { from { opacity: .55; transform: translate3d(var(--px), var(--py), 0) scale(.5); } to { opacity: 0; transform: translate3d(var(--px), var(--py), 0) scale(2.1); } }
+.cur-pulse.is-on-pri { border-color: var(--pri-ink); }
+@media (prefers-reduced-motion: reduce) { .cur-pulse { display: none; } }
 @media (prefers-reduced-motion: reduce) { .cur-dot, .cur-ring { transition: none; } }
 </style>
 </head>
@@ -1809,7 +1820,8 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
   dot.className = 'cur-dot'; ring.className = 'cur-ring';
   dot.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true');
   document.body.append(ring, dot);
-  var x = -100, y = -100, rx = -100, ry = -100, raf = 0, last = null, pressed = false;
+  var x = -100, y = -100, rx = -100, ry = -100, raf = 0, last = null, pressed = false, lastT = 0;
+  ring.setAttribute('data-label', 'View');
   var LINK = 'a[href],button,summary,label,select,[role="button"],[role="tab"],input[type="checkbox"],input[type="range"],input[type="radio"],.chip,.file';
   var TEXT = 'input:not([type="checkbox"]):not([type="range"]):not([type="radio"]):not([type="button"]),textarea,[contenteditable="true"]';
   var cache = new WeakMap();
@@ -1830,19 +1842,24 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
   function setState(t) {
     if (t === last) return; last = t;
     var link = t && t.closest && t.closest(LINK), text = t && t.closest && t.closest(TEXT), zoom = t && t.closest && t.closest('.pane .window');
+    if (zoom && link === zoom) link = null; // the screenshot frame is a button for the keyboard, but for the mouse it is a "View" target
     var pri = t && t.nodeType === 1 && onPrimary(t);
     dot.classList.toggle('is-link', !!(link || zoom) && !text);
     ring.classList.toggle('is-link', !!link && !text);
     ring.classList.toggle('is-zoom', !!zoom && !link);
+    dot.classList.toggle('is-zoom', !!zoom && !link);
     dot.classList.toggle('is-text', !!text);
     ring.classList.toggle('is-text', !!text);
+    ring.classList.toggle('is-disabled', !!(link && link.closest('[disabled],[aria-disabled="true"]')));
     dot.classList.toggle('is-on-pri', !!pri); ring.classList.toggle('is-on-pri', !!pri);
   }
-  function loop() {
-    var k = reduce ? 1 : 0.22;
+  function loop(now) {
+    // Frame-rate independent easing, so the trail feels the same on 60 Hz and 144 Hz screens
+    var dt = lastT ? Math.min(now - lastT, 50) : 16; lastT = now;
+    var k = reduce ? 1 : 1 - Math.exp(-dt / 55);
     rx += (x - rx) * k; ry += (y - ry) * k;
     ring.style.transform = 'translate3d(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px,0)';
-    if (Math.abs(x - rx) > 0.1 || Math.abs(y - ry) > 0.1) raf = requestAnimationFrame(loop); else raf = 0;
+    if (Math.abs(x - rx) > 0.1 || Math.abs(y - ry) > 0.1) raf = requestAnimationFrame(loop); else { raf = 0; lastT = 0; }
   }
   function move(e) {
     if (e.pointerType && e.pointerType !== 'mouse') { root.classList.remove('cur-on', 'cur-show'); return; }
@@ -1854,7 +1871,14 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
     if (!raf) raf = requestAnimationFrame(loop);
   }
   document.addEventListener('pointermove', move, { passive: true });
-  document.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') { pressed = true; ring.classList.add('is-press'); } }, { passive: true });
+  document.addEventListener('pointerdown', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    pressed = true; ring.classList.add('is-press');
+    if (reduce) return;
+    var p = document.createElement('div'); p.className = 'cur-pulse' + (ring.classList.contains('is-on-pri') ? ' is-on-pri' : '');
+    p.style.setProperty('--px', e.clientX + 'px'); p.style.setProperty('--py', e.clientY + 'px');
+    p.addEventListener('animationend', function () { p.remove(); }); document.body.appendChild(p);
+  }, { passive: true });
   document.addEventListener('pointerup', function () { pressed = false; ring.classList.remove('is-press'); }, { passive: true });
   document.addEventListener('pointerleave', function () { root.classList.remove('cur-show'); }, true);
   document.documentElement.addEventListener('mouseleave', function () { root.classList.remove('cur-show'); });
