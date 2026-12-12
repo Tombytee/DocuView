@@ -257,6 +257,29 @@ ipcMain.handle('clipboard:write', (_e, text) => {
   clipboard.writeText(UPI_ID);
   return true;
 });
+// ---- feedback: diagnostics, opening the pre-filled GitHub issue, and a copy fallback
+const ISSUE_BASE = 'https://github.com/Tombytee/DocuView/issues/new';
+ipcMain.handle('feedback:diag', () => {
+  let install = 'Development';
+  if (app.isPackaged) {
+    if (process.platform === 'win32') install = process.env.PORTABLE_EXECUTABLE_FILE ? 'Portable' : 'Installer';
+    else install = process.env.APPIMAGE ? 'AppImage' : '.deb package';
+  }
+  return {
+    version: app.getVersion(), install, arch: process.arch, os: `${os.type()} ${os.release()}`,
+    electron: process.versions.electron, chrome: process.versions.chrome, language: app.getLocale(), lowEnd: LOW_END,
+  };
+});
+// Only a "new issue" page of this repository can be opened through this channel.
+ipcMain.handle('feedback:open', async (_e, url) => {
+  if (typeof url !== 'string' || url.length > 8000 || !url.startsWith(ISSUE_BASE + '?')) return false;
+  try { await shell.openExternal(url); return true; } catch { return false; }
+});
+ipcMain.handle('feedback:copy', (_e, text) => {
+  if (typeof text !== 'string' || !text || text.length > 30000) return false;
+  clipboard.writeText(text);
+  return true;
+});
 ipcMain.on('open-external', (_e, url) => {
   try {
     const u = new URL(url);

@@ -301,3 +301,53 @@ body.fs #viewer { padding-top: 14px; border-radius: 0; }
 /* Linux: the window uses the normal system frame, so there is no caption-button overlay to dodge and no custom drag area */
 html[data-platform="linux"] #topbar { padding-right: 16px; -webkit-app-region: no-drag; }
 html[data-platform="linux"] #sidebar { -webkit-app-region: no-drag; }
+
+/* ---- Feedback dialog ---- */
+.err-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.home-support { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 8px; }
+.fb-card .fb-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 720px) { .fb-card { flex-wrap: wrap; } .fb-card .fb-actions { width: 100%; justify-content: flex-start; } }
+#feedback-dialog { width: 480px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; text-align: left; }
+.fb-head { justify-content: flex-start; margin-bottom: 8px; }
+.fb-head .sc-icon .i { fill: none; stroke-width: 1.8; }
+#feedback-dialog .fb-lead { font-size: 13.5px; line-height: 1.5; }
+.fb-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 6px; }
+.fb-types label { display: block; cursor: pointer; }
+#feedback-dialog .fb-types input, #feedback-dialog .fb-check input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.fb-types span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 14px; border: 1px solid var(--outline-var); font-size: 12.5px; color: var(--on-surface-var); transition: background .15s, border-color .15s, color .15s; }
+.fb-types span .i { width: 20px; height: 20px; }
+.fb-types label:hover span { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.fb-types input:checked + span { background: var(--sec-container, color-mix(in srgb, var(--primary) 16%, transparent)); border-color: var(--primary); color: var(--on-surface); }
+.fb-types input:focus-visible + span, .fb-check input:focus-visible + span::before { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fb-field { display: block; margin-top: 12px; }
+.fb-field > span { display: block; font-size: 12.5px; color: var(--on-surface-var); margin-bottom: 4px; }
+.fb-field em { font-style: normal; opacity: .75; }
+#feedback-dialog .fb-field input, #feedback-dialog .fb-field textarea { width: 100%; margin: 0; box-sizing: border-box; font: inherit; font-size: 14px; color: var(--on-surface); background: var(--surface-low); border: 1px solid var(--outline-var); border-radius: 12px; padding: 10px 12px; transition: border-color .15s; }
+#feedback-dialog .fb-field textarea { resize: vertical; min-height: 110px; max-height: 40vh; line-height: 1.45; }
+#feedback-dialog .fb-field input:focus, #feedback-dialog .fb-field textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+#feedback-dialog .fb-error { color: var(--error); font-size: 13px; margin-top: 8px; }
+.fb-opts { margin-top: 12px; display: grid; gap: 8px; }
+.fb-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; cursor: pointer; position: relative; line-height: 1.4; }
+.fb-check > span::before { content: ""; display: inline-block; vertical-align: -4px; width: 18px; height: 18px; margin-right: 10px; border: 2px solid var(--on-surface-var); border-radius: 5px; box-sizing: border-box; transition: background .12s, border-color .12s; }
+.fb-check input:checked + span::before { background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat; border-color: var(--primary); }
+.fb-check small { display: block; color: var(--on-surface-var); font-size: 12px; margin-left: 28px; }
+.fb-check[hidden] { display: none; }
+.fb-preview { margin-top: 12px; font-size: 13px; color: var(--on-surface-var); }
+.fb-preview summary { cursor: pointer; padding: 4px 0; }
+.fb-preview pre { margin: 6px 0 0; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-word; background: var(--surface-low); border-radius: 12px; padding: 10px 12px; font: 12px/1.5 var(--font-mono, ui-monospace, Consolas, monospace); color: var(--on-surface); user-select: text; -webkit-user-select: text; }
+#feedback-dialog .fb-privacy { font-size: 12px; margin-top: 12px; }
+.fb-buttons { margin-top: 14px; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#feedback-dialog .fb-alt { font-size: 12.5px; margin-top: 12px; line-height: 1.6; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn:hover { opacity: .8; }
+#fb-done { text-align: center; }
+.fb-done-icon { width: 52px; height: 52px; border-radius: 50%; margin: 8px auto 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--primary) 16%, var(--surface-low)); color: var(--primary); }
+.fb-done-icon .i { width: 26px; height: 26px; stroke-width: 2.4; }
+#fb-done h4 { margin: 0 0 6px; font: 400 20px var(--font-display); }
+#fb-done p { font-size: 13.5px; line-height: 1.5; }
+.fb-steps { text-align: left; margin: 14px auto 0; padding-left: 22px; font-size: 13.5px; line-height: 1.55; color: var(--on-surface-var); max-width: 380px; }
+#fb-done.fb-failed .fb-steps { display: none; }
+#fb-done.fb-failed .fb-done-icon { background: color-mix(in srgb, var(--error) 14%, var(--surface-low)); color: var(--error); }
+@media (max-width: 480px) { .fb-types span { font-size: 11.5px; } #feedback-dialog { padding: 18px; } }
+@media (prefers-reduced-motion: reduce) { .fb-types span, .fb-check > span::before { transition: none; } }
+:root[data-theme="dark"] .fb-check input:checked + span::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b2a5c' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }

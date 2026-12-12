@@ -40,7 +40,7 @@ const site = read('docs/index.html');
 const fm = site.match(/var FORMATS = \[([\s\S]*?)\n  \];/)[1];
 const siteExts = [...fm.matchAll(/\[((?:'\w+'(?:, )?)+)\]/g)].flatMap((m) => m[1].match(/\w+/g));
 assert.deepStrictEqual([...siteExts].sort(), [...exts].sort(), 'website format cards differ from the app');
-for (const s of [/54 file types/, /<b>54<\/b><span>File types/, /data-to="54">54</, /with 54 supported formats/]) assert(s.test(site), 'website number not updated: ' + s);
+for (const s of [/54 file types/, /<b>54<\/b><span>File types/, /data-to="54">54</, /Opens 54 file types/]) assert(s.test(site), 'website number not updated: ' + s);
 assert(!/\b31 (file|supported)/.test(site), 'old number 31 left on the website');
 assert(/54 file types/.test(read('README.md')));
 const ALIAS = { yml: 'yaml', jpeg: 'jpg', htm: 'html', markdown: 'md' };

@@ -1,4 +1,5 @@
 import { UserError, esc, el } from './util.js';
+import { initFeedback } from './feedback-ui.js';
 
 const api = window.api;
 const $ = (s) => document.querySelector(s);
@@ -45,7 +46,7 @@ const SHORTCUTS = [
   ['Zoom in / out', 'Ctrl++ / Ctrl+-'], ['Fit width', 'Ctrl+0'], ['Fit page', 'Ctrl+9'], ['Actual size', 'Ctrl+1'],
   ['Next / previous page', 'Ctrl+↓ / Ctrl+↑'], ['First / last page', 'Ctrl+Home / Ctrl+End'], ['Go to page', 'Ctrl+G'],
   ['Rotate right / left', 'Ctrl+R / Ctrl+Shift+R'], ['Full screen', 'F11'], ['Toggle dark theme', 'Ctrl+Shift+D'],
-  ['Close document', 'Ctrl+W'], ['Settings', 'Ctrl+,'], ['Back / close find', 'Esc'],
+  ['Close document', 'Ctrl+W'], ['Settings', 'Ctrl+,'], ['Send feedback', 'F1'], ['Back / close find', 'Esc'],
 ];
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
@@ -187,9 +188,14 @@ function showError(err, file) {
   c.innerHTML = `<svg class="i"><use href="#i-warn"/></svg><h3>${esc(title)}</h3><p>${esc(msg)}</p>
     ${file ? `<p><small>${esc(file.name)}</small></p>` : ''}
     ${err && !err.userFacing ? `<details><summary>Technical details</summary>${esc(String(err.message || err))}</details>` : ''}
-    <button class="primary" id="err-open"><svg class="i"><use href="#i-open"/></svg><span>Open another file</span></button>`;
+    <div class="err-actions"><button class="primary" id="err-open"><svg class="i"><use href="#i-open"/></svg><span>Open another file</span></button>
+    <button class="tonal" id="err-report"><svg class="i"><use href="#i-bug"/></svg><span>Report this problem</span></button></div>`;
   viewer.append(c);
   c.querySelector('#err-open').addEventListener('click', chooseFile);
+  c.querySelector('#err-report').addEventListener('click', () => {
+    const ext = file && file.ext ? '.' + file.ext : 'a file';
+    feedback.open({ type: 'bug', title: `Cannot open ${ext} file`, message: `I tried to open ${ext === 'a file' ? 'a file' : 'a ' + ext + ' file'} and got this message: "${msg}"\n\nWhat I was doing:\n`, error: err && err.message ? String(err.message) : '', file: file ? { ext: file.ext, size: file.size } : null });
+  });
 }
 
 async function openPath(p) {
@@ -461,6 +467,7 @@ window.addEventListener('keydown', (e) => {
   const handled = () => { e.preventDefault(); e.stopPropagation(); };
   if (ctrl && k.toLowerCase() === 'o') return handled(), chooseFile();
   if (ctrl && k === ',') return handled(), showView('settings');
+  if (k === 'F1') return handled(), feedback.open({});
   if (ctrl && e.shiftKey && k.toLowerCase() === 'd') {
     handled();
     settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -575,6 +582,9 @@ function maybeAskSupport() {
 }
 $('#b-prompt-later').addEventListener('click', () => { donatePrompt.hidden = true; });
 $('#b-prompt-support').addEventListener('click', openDonate);
+
+// ---------------------------------------------------------------- feedback
+const feedback = initFeedback({ api, $, settings, saveSettings, toast });
 
 // ---------------------------------------------------------------- safety net
 window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));

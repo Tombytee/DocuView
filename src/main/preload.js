@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld('api', {
   setTheme: (mode) => ipcRenderer.send('theme:set', mode),
   find: (text, opts) => ipcRenderer.send('find:start', text, opts || {}),
   stopFind: () => ipcRenderer.send('find:stop'),
+  feedback: {
+    diag: () => ipcRenderer.invoke('feedback:diag'),
+    open: (url) => ipcRenderer.invoke('feedback:open', url),
+    copy: (text) => ipcRenderer.invoke('feedback:copy', String(text)),
+  },
   openExternal: (url) => ipcRenderer.send('open-external', url),
   copyText: (t) => ipcRenderer.invoke('clipboard:write', String(t)),
   onOpenPath: (cb) => on('open-path', cb),
