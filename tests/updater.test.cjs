@@ -148,5 +148,41 @@ const statuses = (sent) => sent.filter((s) => s[0] === 'update:status').map((s) 
     assert.equal(dev.timeouts.length, 0, 'development mode: no notice');
   }
 
+  // 9. "Install update": only after the update is staged, only once, and only when the user asks
+  {
+    const t = setup({
+      behaviour: (au) => { au.emit('update-available', { version: '1.5.0' }); au.emit('update-downloaded', { version: '1.5.0' }); return { downloadPromise: Promise.resolve() }; },
+    });
+    t.u.start();
+    assert.equal(t.handlers['update:install'] !== undefined, true, 'install channel registered');
+    assert.equal(t.u.install(), false, 'nothing staged yet: refused');
+    await t.u.check(true);
+    t.au.installArgs = [];
+    t.au.quitAndInstall = (...a) => { t.au.installArgs.push(a); };
+    assert.equal(t.au.installArgs.length, 0, 'staging an update never closes the app');
+    const before = t.timeouts.length;
+    assert.equal(await t.handlers['update:install'](), true);
+    assert.equal(t.u.getState().status, 'installing');
+    assert.equal(t.u.install(), false, 'second click ignored');
+    t.timeouts[before].fn();
+    assert.deepStrictEqual(t.au.installArgs, [[true, true]], 'silent install, then relaunch');
+    t.au.emit('error', new Error('late')); t.au.emit('update-not-available', {});
+    assert.equal(t.u.getState().status, 'installing', 'later events do not overwrite it');
+    assert.equal((await t.u.check(true)).status, 'installing');
+  }
+  {
+    const t = setup({ behaviour: (au) => { au.emit('update-downloaded', { version: '1.5.0' }); return {}; } });
+    t.u.start(); await t.u.check(true);
+    t.au.quitAndInstall = () => { throw new Error('boom'); };
+    const before = t.timeouts.length;
+    t.u.install(); t.timeouts[before].fn();
+    assert.equal(t.u.getState().status, 'ready', 'failed install goes back to ready (still installs on quit)');
+    assert.equal(t.u.install(), true, 'can try again');
+  }
+  {
+    const t = setup({ supported: false }); t.u.start();
+    assert.equal(t.u.install(), false, 'portable/dev: no install');
+  }
+
   console.log('UPDATER TESTS PASSED');
 })().catch((e) => { console.error(e); process.exit(1); });

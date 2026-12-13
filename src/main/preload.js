@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   update: {
     check: () => ipcRenderer.invoke('update:check'),
     state: () => ipcRenderer.invoke('update:state'),
+    install: () => ipcRenderer.invoke('update:install'),
     onStatus: (cb) => on('update:status', cb),
     onInstalled: (cb) => on('update:installed', cb),
   },
@@ -32,6 +33,7 @@ contextBridge.exposeInMainWorld('api', {
   feedback: {
     diag: () => ipcRenderer.invoke('feedback:diag'),
     open: (url) => ipcRenderer.invoke('feedback:open', url),
+    mail: (url) => ipcRenderer.invoke('feedback:mail', String(url)),
     copy: (text) => ipcRenderer.invoke('feedback:copy', String(text)),
   },
   openExternal: (url) => ipcRenderer.send('open-external', url),

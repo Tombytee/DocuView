@@ -527,7 +527,8 @@ function updateText(s) {
     case 'checking': return 'Checking for updates…';
     case 'uptodate': return 'DocuView is up to date.';
     case 'downloading': return `Downloading version ${s.version || ''} in the background… ${s.percent || 0}%`;
-    case 'ready': return `Version ${s.version} is ready. It installs automatically when you close DocuView.`;
+    case 'ready': return `Version ${s.version} is ready. Press Install update, or it installs automatically when you close DocuView.`;
+    case 'installing': return 'Installing the update. DocuView will restart in a moment…';
     case 'error': return "Couldn't check for updates. Please check your internet connection.";
     case 'unsupported': return api.platform === 'linux'
       ? 'Automatic updates work in the AppImage version. For the .deb package, download the new version from the website.'
@@ -537,12 +538,23 @@ function updateText(s) {
 }
 function renderUpdate(s) {
   if (!s) return;
+  const btn = $('#b-check-update'), ready = s.status === 'ready', busy = s.status === 'installing';
   $('#update-status').textContent = updateText(s);
-  $('#b-check-update').disabled = s.status === 'checking' || s.status === 'downloading';
+  btn.dataset.mode = ready || busy ? 'install' : 'check';
+  btn.disabled = s.status === 'checking' || s.status === 'downloading' || busy;
+  btn.classList.toggle('primary', ready || busy); btn.classList.toggle('tonal', !(ready || busy));
+  btn.querySelector('span').textContent = busy ? 'Installing…' : ready ? 'Install update' : 'Check for updates';
+  btn.querySelector('use').setAttribute('href', ready || busy ? '#i-download' : '#i-sync');
 }
 api.update.onStatus(renderUpdate);
 api.update.state().then(renderUpdate);
 $('#b-check-update').addEventListener('click', async () => {
+  if ($('#b-check-update').dataset.mode === 'install') {
+    // The user asked for it: close DocuView, install, and start the new version.
+    const ok = await api.update.install();
+    if (!ok) toast("Couldn't start the installation. It will install when you close DocuView.");
+    return;
+  }
   const s = await api.update.check();
   renderUpdate(s);
   if (s.status === 'uptodate') toast('DocuView is up to date.');

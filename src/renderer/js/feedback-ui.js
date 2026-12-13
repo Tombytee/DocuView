@@ -1,5 +1,5 @@
 // "Send feedback" dialog. The report is built by lib/feedback.js; this file only handles the screen.
-import { TYPES, buildReport, issueUrl, diagnosticsText, sizeLabel } from './lib/feedback.js';
+import { TYPES, buildReport, issueUrl, diagnosticsText, sizeLabel, EMAIL, mailtoUrl, gmailUrl, mailText } from './lib/feedback.js';
 
 const HINTS = {
   bug: { title: 'Short summary, for example "PDF is blurry after zooming"', msg: 'What did you do, what happened, and what did you expect to happen?\nThe more detail, the faster it gets fixed.' },
@@ -14,7 +14,7 @@ export function initFeedback({ api, $, settings, saveSettings, toast, getFile })
   const typeRadios = [...dlg.querySelectorAll('input[name="fb-type"]')];
   const inTitle = $('#fb-title-in'), inMsg = $('#fb-msg'), chkDiag = $('#fb-diag'), chkFile = $('#fb-file'), fileRow = $('#fb-file-row');
   const err = $('#fb-err'), pre = $('#fb-pre');
-  let diag = null, ctx = { error: '', file: null }, last = null;
+  let diag = null, ctx = { error: '', file: null }, last = null, lastMode = 'github';
 
   const currentType = () => (typeRadios.find((r) => r.checked) || {}).value || 'bug';
   const fileInfo = () => (ctx.file && chkFile.checked ? { ext: ctx.file.ext, sizeLabel: sizeLabel(ctx.file.size) } : null);
@@ -75,32 +75,59 @@ export function initFeedback({ api, $, settings, saveSettings, toast, getFile })
     return true;
   }
 
-  async function send() {
+  async function send(mode = 'github') {
     if (!validate()) return;
-    const r = report(); last = r;
-    const { url, truncated } = issueUrl(r);
-    if (truncated) await copy(fullText(r));
-    let opened = false;
-    try { opened = await api.feedback.open(url); } catch { /* handled below */ }
+    const r = report(); last = r; lastMode = mode;
+    const done = $('#fb-done');
+    let opened = false, truncated = false;
+    if (mode === 'mail') {
+      const m = mailtoUrl(r); truncated = m.truncated;
+      // The full report is always copied for email: it is the safety net if no mail app is set up.
+      await copy(`To: ${EMAIL}\nSubject: DocuView: ${r.title}\n\n${mailText(r)}`);
+      try { opened = await api.feedback.mail(m.url); } catch { /* handled below */ }
+    } else {
+      const g = issueUrl(r); truncated = g.truncated;
+      if (truncated) await copy(fullText(r));
+      try { opened = await api.feedback.open(g.url); } catch { /* handled below */ }
+    }
     clearDraft();
     show(false);
-    $('#fb-done-title').textContent = opened ? 'Almost there' : 'Could not open your browser';
-    $('#fb-done-text').textContent = opened
-      ? (truncated ? 'Your report was long, so the full text was also copied to your clipboard. Paste it into the GitHub page if something looks cut off.' : 'One last step to send it:')
-      : 'No problem. Your report was copied to the clipboard instead. Open github.com/Tombytee/DocuView/issues/new in any browser and paste it there, or send it to the developer on Instagram or Threads.';
-    if (!opened) await copy(fullText(r));
-    $('#fb-done').classList.toggle('fb-failed', !opened);
+    done.dataset.mode = mode;
+    $('#fb-done-title').textContent = opened ? 'Almost there' : (mode === 'mail' ? 'Could not open an email app' : 'Could not open your browser');
+    if (mode === 'mail') {
+      $('#fb-done-text').textContent = opened
+        ? 'Your report was also copied to the clipboard, in case your email app does not show it.'
+        : `No problem. Your report was copied to the clipboard. Open Gmail below, or paste it into any email to ${EMAIL}.`;
+      done.classList.remove('fb-failed');
+    } else {
+      $('#fb-done-text').textContent = opened
+        ? (truncated ? 'Your report was long, so the full text was also copied to your clipboard. Paste it into the GitHub page if something looks cut off.' : 'One last step to send it:')
+        : 'No problem. Your report was copied to the clipboard instead. Open github.com/Tombytee/DocuView/issues/new in any browser and paste it there, or use Send by email.';
+      if (!opened) await copy(fullText(r));
+      done.classList.toggle('fb-failed', !opened);
+    }
     $('#b-fb-done').focus({ preventScroll: true });
   }
 
-  $('#fb-form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+  $('#fb-form').addEventListener('submit', (e) => { e.preventDefault(); send('github'); });
+  $('#b-fb-mail').addEventListener('click', () => send('mail'));
   typeRadios.forEach((r) => r.addEventListener('change', refresh));
   [inTitle, inMsg, chkDiag, chkFile].forEach((n) => n.addEventListener('input', refresh));
   $('#b-fb-cancel').addEventListener('click', () => dlg.close());
   $('#b-fb-done').addEventListener('click', () => dlg.close());
   $('#b-fb-copy').addEventListener('click', async () => { if (!validate()) return; flash($('#b-fb-copy'), await copy(fullText(report()))); });
   $('#b-fb-copy2').addEventListener('click', async () => { flash($('#b-fb-copy2'), await copy(fullText(last || report()))); });
-  $('#b-fb-reopen').addEventListener('click', async () => { const r = last || report(); const ok = await api.feedback.open(issueUrl(r).url); if (!ok) toast('Could not open your browser. Use Copy report instead.'); });
+  $('#b-fb-reopen').addEventListener('click', async () => {
+    const r = last || report();
+    const ok = lastMode === 'mail' ? await api.feedback.mail(mailtoUrl(r).url) : await api.feedback.open(issueUrl(r).url);
+    if (!ok) toast('Could not open it. Use Copy report instead.');
+  });
+  $('#b-fb-gmail').addEventListener('click', async () => {
+    const r = last || report();
+    const ok = await api.feedback.mail(gmailUrl(r).url);
+    if (!ok) toast('Could not open your browser. Use Copy report instead.');
+  });
+  $('#b-fb-addr').addEventListener('click', async () => flash($('#b-fb-addr'), await copy(EMAIL)));
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   dlg.querySelectorAll('[data-url]').forEach((b) => b.addEventListener('click', () => api.openExternal(b.dataset.url)));
 

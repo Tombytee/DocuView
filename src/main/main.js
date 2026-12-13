@@ -275,6 +275,15 @@ ipcMain.handle('feedback:open', async (_e, url) => {
   if (typeof url !== 'string' || url.length > 8000 || !url.startsWith(ISSUE_BASE + '?')) return false;
   try { await shell.openExternal(url); return true; } catch { return false; }
 });
+// Email option: only a mail to the developer, either a mailto: link or a Gmail compose page.
+const MAIL_TO = 'aiwebnix@gmail.com';
+const GMAIL_BASE = 'https://mail.google.com/mail/?view=cm&fs=1';
+ipcMain.handle('feedback:mail', async (_e, url) => {
+  const okMail = typeof url === 'string' && url.length <= 2100 && url.startsWith(`mailto:${MAIL_TO}?`);
+  const okGmail = typeof url === 'string' && url.length <= 6200 && url.startsWith(`${GMAIL_BASE}&to=${encodeURIComponent(MAIL_TO)}&`);
+  if (!okMail && !okGmail) return false;
+  try { await shell.openExternal(url); return true; } catch { return false; }
+});
 ipcMain.handle('feedback:copy', (_e, text) => {
   if (typeof text !== 'string' || !text || text.length > 30000) return false;
   clipboard.writeText(text);

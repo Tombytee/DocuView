@@ -82,3 +82,30 @@ export function issueUrl(report) {
 
 // Checks used by the main process before it opens a link: only a "new issue" page of this repository.
 export const isIssueUrl = (u) => typeof u === 'string' && u.length <= 8000 && u.startsWith(ISSUE_BASE + '?');
+
+// ---- Email (for people without a GitHub account) ----
+export const EMAIL = 'aiwebnix@gmail.com';
+export const MAX_MAIL_URL = 1900;   // many mail apps (Outlook, Windows Mail) ignore longer mailto: links
+export const MAX_GMAIL_URL = 6000;
+const GMAIL_BASE = 'https://mail.google.com/mail/?view=cm&fs=1';
+
+/** The report as plain text for an email (no Markdown symbols). */
+export function mailText(report) {
+  return report.body.replace(/^#{1,6} /gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^_(.*)_$/gm, '$1').replace(/`/g, '').trim();
+}
+function fitMail(report, make, max) {
+  const cut = (b, n) => { let t = b.slice(0, n); if (/[\uD800-\uDBFF]$/.test(t)) t = t.slice(0, -1); return t; };
+  const note = '\n\n(Shortened: the full report was copied to your clipboard. Please paste it here.)';
+  let body = mailText(report), truncated = false, url = make(body);
+  if (url.length > max) {
+    truncated = true;
+    let lo = 0, hi = body.length;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (make(cut(body, mid) + '…' + note).length <= max) lo = mid; else hi = mid - 1; }
+    body = cut(body, lo) + '…' + note; url = make(body);
+  }
+  return { url, truncated };
+}
+const crlf = (t) => t.replace(/\r?\n/g, '\r\n');
+export const mailtoUrl = (report) => fitMail(report, (b) => `mailto:${EMAIL}?subject=${encodeURIComponent('DocuView: ' + report.title)}&body=${encodeURIComponent(crlf(b))}`, MAX_MAIL_URL);
+export const gmailUrl = (report) => fitMail(report, (b) => `${GMAIL_BASE}&to=${encodeURIComponent(EMAIL)}&su=${encodeURIComponent('DocuView: ' + report.title)}&body=${encodeURIComponent(b)}`, MAX_GMAIL_URL);
+export const isMailUrl = (u) => typeof u === 'string' && ((u.length <= MAX_MAIL_URL + 200 && u.startsWith(`mailto:${EMAIL}?`)) || (u.length <= MAX_GMAIL_URL + 200 && u.startsWith(`${GMAIL_BASE}&to=${encodeURIComponent(EMAIL)}&`)));

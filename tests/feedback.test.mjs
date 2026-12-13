@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { redact, buildReport, issueUrl, isIssueUrl, sizeLabel, diagnosticsText, MAX_URL, ISSUE_BASE, TYPES } from '../src/renderer/js/lib/feedback.js';
+import { EMAIL, MAX_MAIL_URL, MAX_GMAIL_URL, mailtoUrl, gmailUrl, mailText, isMailUrl, redact, buildReport, issueUrl, isIssueUrl, sizeLabel, diagnosticsText, MAX_URL, ISSUE_BASE, TYPES } from '../src/renderer/js/lib/feedback.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
@@ -62,4 +62,28 @@ for (const id of ['feedback-dialog', 'fb-form', 'fb-msg', 'b-fb-send', 'b-fb-cop
 assert(html.includes('data-feedback="bug"') && html.includes('data-feedback="feedback"'));
 assert(app.includes("'F1'") && app.includes('err-report'), 'F1 shortcut and error-screen button');
 assert(!/file\.name/.test(app.slice(app.indexOf('err-report'), app.indexOf('err-report') + 800)), 'error report never reads the file name');
+// --- email option
+assert.strictEqual(EMAIL, 'aiwebnix@gmail.com');
+{
+  const rep = buildReport({ type: 'bug', message: 'Crash when opening ünï PDF\nsecond line', diag, includeDiag: true });
+  assert(!/[#*`_]{2}|^#/m.test(mailText(rep)), 'plain text, no Markdown symbols');
+  const m = mailtoUrl(rep);
+  assert(m.url.startsWith('mailto:aiwebnix@gmail.com?subject=') && !m.truncated && isMailUrl(m.url));
+  const body = decodeURIComponent(m.url.split('&body=')[1]);
+  assert(body.includes('second line') && body.includes('\r\n'), 'line breaks survive as CRLF');
+  const g = gmailUrl(rep); const gq = new URL(g.url);
+  assert.strictEqual(gq.searchParams.get('to'), EMAIL); assert(isMailUrl(g.url));
+  assert(gq.searchParams.get('su').startsWith('DocuView: [Bug]'));
+  const big = buildReport({ type: 'bug', message: 'ü€😀 '.repeat(4000), diag });
+  const bm = mailtoUrl(big), bg = gmailUrl(big);
+  assert(bm.truncated && bm.url.length <= MAX_MAIL_URL && isMailUrl(bm.url), 'long mailto is cut');
+  assert(bg.truncated && bg.url.length <= MAX_GMAIL_URL && isMailUrl(bg.url), 'long gmail link is cut');
+  assert(!isMailUrl('mailto:evil@example.com?subject=x') && !isMailUrl('https://mail.google.com/mail/?view=cm&fs=1&to=evil%40x.com&su=a') && !isMailUrl(null));
+  assert(!isMailUrl('mailto:aiwebnix@gmail.com?' + 'a'.repeat(3000)));
+}
+assert(/feedback:mail[\s\S]{0,500}mailto:\$\{MAIL_TO\}\?/.test(main) && pre.includes("'feedback:mail'"), 'main validates the email link itself');
+assert(!/feedback:mail[\s\S]{0,700}(execFile|spawn|exec\()/.test(main));
+assert(html.includes('id="b-fb-mail"') && html.includes('id="b-fb-gmail"') && html.includes('id="b-fb-addr"'));
+assert(app.includes("api.update.install"), 'Install update button is wired');
+assert(pre.includes("'update:install'"));
 console.log('FEEDBACK TESTS PASSED');
