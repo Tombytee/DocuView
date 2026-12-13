@@ -1,0 +1,15 @@
+UPDATE KAISE KAREIN (repo pehle se bana hua hai)
+
+1. Is zip ko extract karo.
+2. GitHub repo -> Add file -> Upload files.
+3. Extract kiye folder ki saari items (src, scripts, build, tests, package.json, README.md, build-windows.yml)
+   Explorer se select karke browser ke upload box mein DRAG karo. Same naam wali files overwrite ho jayengi.
+   Naye files: build/icon.ico aur src/main/icon.png (inka upload hona zaroori hai).
+4. Commit changes.  (.github/workflows wali file pehle se hai, usko chhedna nahi hai.)
+5. Actions -> Build Windows installer -> Run workflow -> ~2-5 min baad Artifacts download karo.
+
+PURANA VERSION HATAO: Settings -> Apps -> DocuView -> Uninstall, phir naya Setup.exe install karo.
+Agar Start menu mein purana icon dikhe: Task Manager -> Windows Explorer -> Restart.
+
+--- RELEASE ---
+RELEASING.md padho.

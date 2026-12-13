@@ -27,7 +27,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 - **Material 3 design** — clean flat UI with light and dark themes and theme-matched text selection.
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
 - **Private by design** — sandboxed renderer, strict Content-Security-Policy, scripts and external images in documents are blocked.
-- **Automatic updates** — new versions download silently in the background and install when you close the app. No popups.
+- **Automatic updates** — new versions download silently in the background. When one is ready, press **Install update** in Settings, or it installs by itself when you close the app. No popups.
 - **System integration** — appears in *Open with* for every supported format on Windows and Linux. DocuView never sets itself as the default app.
 
 <table>
@@ -118,7 +118,7 @@ Found a bug, have an idea, or a question? Use the built-in form: **Settings → 
 - You see exactly what will be sent before it goes. Nothing is sent automatically.
 - File names, folders and document contents are never included. Only the app version, your system version and, if you allow it, the type of file (for example `.pdf`).
 - If a file will not open, the error screen has a **Report this problem** button.
-- No GitHub account? Copy the report and send it to the developer on Instagram or Threads, or [open an issue](https://github.com/Tombytee/DocuView/issues/new) directly.
+- **No GitHub account?** Press **Send by email**. It opens your email app with the report filled in, addressed to `aiwebnix@gmail.com`. If you use Gmail in the browser, the next screen has an **Open Gmail** button. You can also message the developer on Instagram or Threads.
 
 ## 💖 Support DocuView
 
