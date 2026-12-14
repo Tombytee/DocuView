@@ -235,9 +235,16 @@ jobs:
             echo "::error title=Android signing key missing::Repo Settings > Secrets and variables > Actions me ANDROID_KEYSTORE_BASE64 aur ANDROID_KEYSTORE_PASSWORD banao (steps RELEASING.md me). Uske baad is job par 'Re-run failed jobs' dabao. Windows/Linux Release safe hai."
             exit 1
           fi
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/docuview.keystore"
-          keytool -list -keystore "$RUNNER_TEMP/docuview.keystore" -storepass "$KS_PASS" -alias docuview >/dev/null \
-            || { echo "::error::Keystore ya password galat hai, ya usme alias 'docuview' nahi hai."; exit 1; }
+          # spaces / new lines that slip in while pasting a secret are removed here
+          B64=$(printf '%s' "$KS_B64" | tr -d '[:space:]')
+          PASS=$(printf '%s' "$KS_PASS" | tr -d '[:space:]')
+          echo "Secret sizes: keystore text = ${#B64} characters (should be about 5756), password = ${#PASS} characters (should be 24)"
+          printf '%s' "$B64" | base64 -d > "$RUNNER_TEMP/docuview.keystore" || { echo "::error::ANDROID_KEYSTORE_BASE64 sahi base64 text nahi hai. ANDROID_KEYSTORE_BASE64.txt ka POORA text dobara copy karke secret badlo."; exit 1; }
+          if ! keytool -list -keystore "$RUNNER_TEMP/docuview.keystore" -storepass "$PASS" -alias docuview > "$RUNNER_TEMP/keytool.log" 2>&1; then
+            grep -v "Picked up" "$RUNNER_TEMP/keytool.log" | head -5
+            echo "::error::Keystore ya password galat hai. Dono secrets ko .txt files se dobara paste karo (poora text, bina kuch badle). Upar 'Secret sizes' dekho."
+            exit 1
+          fi
           echo "Signing key OK."
 
       - if: steps.chk.outputs.build == 'true'
@@ -270,12 +277,13 @@ jobs:
       - name: Build signed APK
         if: steps.chk.outputs.build == 'true'
         env:
-          DV_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           IFS=. read -r MA MI PA <<< "${VERSION%%-*}"
           CODE=$((MA * 10000 + MI * 100 + PA))
           echo "versionName=$VERSION versionCode=$CODE"
+          export DV_KEYSTORE_PASSWORD=$(printf '%s' "$KS_PASS" | tr -d '[:space:]')
           export DV_KEYSTORE_FILE="$RUNNER_TEMP/docuview.keystore"
           gradle -p android assembleRelease --no-daemon -PdvVersionName="$VERSION" -PdvVersionCode="$CODE"
           mkdir -p apk-out
