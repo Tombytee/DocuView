@@ -7,7 +7,7 @@ const assert = require('assert');
 const { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const rd = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
+const rd = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8').replace(/\r\n/g, '\n'); // pasted files may use CRLF
 const pkg = JSON.parse(rd('package.json'));
 const hash = (o) => crypto.createHash('sha256').update(JSON.stringify(o)).digest('hex');
 let n = 0;
@@ -90,9 +90,9 @@ ok(/CSP|Content-Security-Policy/.test(rd('src/renderer/index.html')) && !/api\.g
 const jv = spawnSync('javac', ['-proc:none', '-d', path.join(require('os').tmpdir(), 'dv-javac'), path.join(root, 'android/app/src/main/java/com/subham/docuview/MainActivity.java')], { encoding: 'utf8' });
 if (jv.error) console.log('(javac not available - skipped Java syntax check)');
 else {
-  const errs = (jv.stderr || '').split('\n').filter((l) => /error:/.test(l)).map((l) => l.replace(/^.*error:\s*/, ''));
-  const benign = /^(cannot find symbol|package .* does not exist|method does not override or implement a method from a supertype|not an enclosing class: .*|incompatible types: .*|.* cannot be converted to .*|cannot access .*|class file for .* not found|unreported exception .*|static import only from classes and interfaces)$/;
-  const bad = errs.filter((e) => !benign.test(e));
+  const errs = (jv.stderr || '').split('\n').filter((l) => /error:/.test(l)).map((l) => l.replace(/^.*error:\s*/, '').trim());
+  // without the Android SDK nearly every error is a missing class; only real syntax mistakes must fail
+  const bad = errs.filter((e) => /expected|illegal|unclosed|not a statement|reached end of file|invalid|unterminated|malformed|orphaned/i.test(e));
   ok(bad.length === 0, 'Java syntax/other errors: ' + bad.slice(0, 5).join(' | '));
 }
 

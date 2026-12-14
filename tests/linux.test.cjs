@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert'), os = require('os');
 const { execFileSync, spawnSync } = require('child_process');
 const root = path.join(__dirname, '..');
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n'); // files pasted on Windows may have CRLF line endings
 const pj = JSON.parse(read('package.json'));
 const app = read('src/renderer/js/app.js');
 const workflow = read('.github/workflows/build-windows.yml');
