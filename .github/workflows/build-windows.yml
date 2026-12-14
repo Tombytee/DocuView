@@ -6,6 +6,10 @@ name: Build and release
 #  - Job 2 (Linux): Windows ke baad chalta hai. Linux build banata hai (AppImage + deb), pehle usko
 #    real window me test karta hai (smoke test), phir usi Release me 3 files jodta hai
 #    (AppImage, deb, latest-linux.yml). Agar Release me Linux files pehle se hain -> kuch nahi karta.
+#  - Job 3 (Android): Windows ke baad chalta hai (Linux ka intezar nahi karta). APK banata hai, signature aur
+#    andar ki files check karta hai, phir usi Release me DocuView-Android-X.Y.Z.apk jodta hai.
+#    Iske liye GitHub Secrets me ANDROID_KEYSTORE_BASE64 aur ANDROID_KEYSTORE_PASSWORD chahiye (RELEASING.md dekho).
+#    Secrets na ho to ye job saaf message ke saath fail hota hai; Windows/Linux Release safe rehta hai.
 #  - Agar Release pehle se poora hai -> kuch nahi hota.
 # Manual "Run workflow": sirf test build, Release par kuch upload nahi hota.
 on:
@@ -186,3 +190,127 @@ jobs:
             dist/DocuView-Linux-*.AppImage
             dist/DocuView-Linux-*.deb
             dist/latest-linux.yml
+
+  android:
+    name: Android
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Decide what to do
+        id: chk
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "App version: $VERSION"
+          PUBLISH=false; BUILD=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BUILD=true
+          elif ! gh release view "v$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "No release v$VERSION - nothing to add the APK to."
+          elif gh release view "v$VERSION" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then
+            echo "Release v$VERSION already has an APK - nothing to do."
+          else
+            echo "Release v$VERSION has no APK yet - building and adding it."
+            PUBLISH=true; BUILD=true
+          fi
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+
+      - name: Check the signing key (secrets)
+        if: steps.chk.outputs.build == 'true'
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::error title=Android signing key missing::Repo Settings > Secrets and variables > Actions me ANDROID_KEYSTORE_BASE64 aur ANDROID_KEYSTORE_PASSWORD banao (steps RELEASING.md me). Uske baad is job par 'Re-run failed jobs' dabao. Windows/Linux Release safe hai."
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/docuview.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/docuview.keystore" -storepass "$KS_PASS" -alias docuview >/dev/null \
+            || { echo "::error::Keystore ya password galat hai, ya usme alias 'docuview' nahi hai."; exit 1; }
+          echo "Signing key OK."
+
+      - if: steps.chk.outputs.build == 'true'
+        run: npm install
+      - if: steps.chk.outputs.build == 'true'
+        run: npm test
+
+      - name: Prepare app files (same UI code as desktop)
+        if: steps.chk.outputs.build == 'true'
+        run: node scripts/android-prepare.js
+
+      - uses: actions/setup-java@v4
+        if: steps.chk.outputs.build == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.chk.outputs.build == 'true'
+        with:
+          gradle-version: 8.7
+
+      - name: Android SDK
+        if: steps.chk.outputs.build == 'true'
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+
+      - name: Build signed APK
+        if: steps.chk.outputs.build == 'true'
+        env:
+          DV_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          IFS=. read -r MA MI PA <<< "${VERSION%%-*}"
+          CODE=$((MA * 10000 + MI * 100 + PA))
+          echo "versionName=$VERSION versionCode=$CODE"
+          export DV_KEYSTORE_FILE="$RUNNER_TEMP/docuview.keystore"
+          gradle -p android assembleRelease --no-daemon -PdvVersionName="$VERSION" -PdvVersionCode="$CODE"
+          mkdir -p apk-out
+          cp android/app/build/outputs/apk/release/app-release.apk "apk-out/DocuView-Android-$VERSION.apk"
+
+      - name: Check the APK (signature, version, files)
+        if: steps.chk.outputs.build == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          IFS=. read -r MA MI PA <<< "${VERSION%%-*}"
+          CODE=$((MA * 10000 + MI * 100 + PA))
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          APK="apk-out/DocuView-Android-$VERSION.apk"
+          ls -la apk-out
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee apksigner.log
+          grep -q "Verifies" apksigner.log || { echo "APK signature does not verify"; exit 1; }
+          grep -qi "debug" apksigner.log && { echo "APK is debug-signed - refusing to ship it"; exit 1; } || true
+          "$BT/aapt2" dump badging "$APK" > badging.txt
+          grep -q "package: name='com.subham.docuview' versionCode='$CODE' versionName='$VERSION'" badging.txt || { echo "package/version mismatch"; head -3 badging.txt; exit 1; }
+          unzip -l "$APK" > apk-files.txt
+          for f in assets/index.html assets/js/app.js assets/js/platform-android.js assets/vendor/pdf.min.js assets/vendor/pdf.worker.min.js; do
+            grep -q " $f\$" apk-files.txt || { echo "MISSING in APK: $f"; exit 1; }
+          done
+          echo "APK OK: $(du -h "$APK" | cut -f1)"
+
+      - name: Add the APK to the Release
+        if: steps.chk.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          gh release upload "v$VERSION" "apk-out/DocuView-Android-$VERSION.apk" --clobber --repo "${{ github.repository }}"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.chk.outputs.build == 'true'
+        with:
+          name: DocuView-Android
+          path: apk-out/DocuView-Android-*.apk
