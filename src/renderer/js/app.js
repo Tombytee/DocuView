@@ -97,6 +97,7 @@ function ago(t) {
 // ---------------------------------------------------------------- views
 function showView(name) {
   state.view = name;
+  document.documentElement.dataset.view = name; // lets CSS (mobile layout) react to the current screen
   for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name !== 'home') $('#donate-prompt').hidden = true;
@@ -209,7 +210,7 @@ async function openPath(p) {
     } catch (e) {
       const m = String(e && e.message);
       if (m.includes('NOT_FOUND')) { toast('That file no longer exists.'); await api.recent.remove(p); renderRecent(); return; }
-      if (m.includes('TOO_LARGE')) { toast('That file is larger than 600 MB and cannot be opened.'); return; }
+      if (m.includes('TOO_LARGE')) { toast(`That file is larger than ${api.maxMb || 600} MB and cannot be opened.`); return; }
       toast('Could not read that file. It may be locked by another program.');
       return;
     }
@@ -527,13 +528,13 @@ function updateText(s) {
     case 'checking': return 'Checking for updates…';
     case 'uptodate': return 'DocuView is up to date.';
     case 'downloading': return `Downloading version ${s.version || ''} in the background… ${s.percent || 0}%`;
-    case 'ready': return `Version ${s.version} is ready. Press Install update, or it installs automatically when you close DocuView.`;
+    case 'ready': return s.manual ? `Version ${s.version} is available. Press Download update to get the new APK, then open it to install.` : `Version ${s.version} is ready. Press Install update, or it installs automatically when you close DocuView.`;
     case 'installing': return 'Installing the update. DocuView will restart in a moment…';
     case 'error': return "Couldn't check for updates. Please check your internet connection.";
     case 'unsupported': return api.platform === 'linux'
       ? 'Automatic updates work in the AppImage version. For the .deb package, download the new version from the website.'
       : 'Automatic updates work in the installed version of DocuView.';
-    default: return 'Updates download automatically and install when you close DocuView.';
+    default: return api.platform === 'android' ? 'DocuView looks for new versions on GitHub. You can also check by hand.' : 'Updates download automatically and install when you close DocuView.';
   }
 }
 function renderUpdate(s) {
@@ -543,7 +544,7 @@ function renderUpdate(s) {
   btn.dataset.mode = ready || busy ? 'install' : 'check';
   btn.disabled = s.status === 'checking' || s.status === 'downloading' || busy;
   btn.classList.toggle('primary', ready || busy); btn.classList.toggle('tonal', !(ready || busy));
-  btn.querySelector('span').textContent = busy ? 'Installing…' : ready ? 'Install update' : 'Check for updates';
+  btn.querySelector('span').textContent = busy ? 'Installing…' : ready ? (s.manual ? 'Download update' : 'Install update') : 'Check for updates';
   btn.querySelector('use').setAttribute('href', ready || busy ? '#i-download' : '#i-sync');
 }
 api.update.onStatus(renderUpdate);
@@ -559,7 +560,7 @@ $('#b-check-update').addEventListener('click', async () => {
   renderUpdate(s);
   if (s.status === 'uptodate') toast('DocuView is up to date.');
   else if (s.status === 'downloading') toast('Update found. Downloading in the background.');
-  else if (s.status === 'ready') toast('Update is ready. It installs when you close DocuView.');
+  else if (s.status === 'ready') toast(s.manual ? 'A new version is available.' : 'Update is ready. It installs when you close DocuView.');
   else if (s.status === 'error') toast("Couldn't check for updates right now.");
   else if (s.status === 'unsupported') toast(api.platform === 'linux' ? 'Automatic updates work in the AppImage version.' : 'Automatic updates work in the installed version.');
 });
@@ -597,6 +598,42 @@ $('#b-prompt-support').addEventListener('click', openDonate);
 
 // ---------------------------------------------------------------- feedback
 const feedback = initFeedback({ api, $, settings, saveSettings, toast });
+
+// ---------------------------------------------------------------- Android (phone) behaviour; does nothing on Windows and Linux
+// "Back" (button or gesture) closes the topmost thing: dialog, find bar, full screen, the document, then the page.
+window.__dvHandleBack = () => {
+  const dlg = document.querySelector('dialog[open]');
+  if (dlg) { dlg.close(); return true; }
+  if (!$('#findbar').hidden) { closeFind(); return true; }
+  if (state.fs) { api.setFullscreen(false); return true; }
+  if (state.view === 'doc') { closeDoc(); return true; }
+  if (state.view !== 'home') { showView('home'); return true; }
+  return false;
+};
+$('#b-back').addEventListener('click', closeDoc);
+if (api.platform === 'android') {
+  $('.dz-text small').textContent = 'Pick a PDF, Word, Excel, PowerPoint, e-book or any other supported file from your phone.';
+  $('#shortcut-list').hidden = true; if ($('#shortcut-list').previousElementSibling) $('#shortcut-list').previousElementSibling.hidden = true;
+  $('#b-donate-upi').hidden = false;
+  $('#b-donate-upi').addEventListener('click', () => api.openExternal(`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Subham Kumar Prusty')}&cu=INR&tn=DocuView`));
+  window.addEventListener('dv-update-available', (e) => toast(`DocuView ${e.detail.version} is available. Open Settings to download it.`, 6000));
+  // Pinch to zoom: the zoom follows the fingers (throttled, because re-laying out a PDF is not free) and settles when they lift.
+  let pinch = null;
+  const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const commit = () => { pinch.at = performance.now(); setZoom(pinch.z * pinch.f, 'fixed'); };
+  viewer.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2 && state.ctrl && state.ctrl.zoomable) pinch = { d: gap(e.touches), z: state.zoom, f: 1, at: 0 };
+  }, { passive: true });
+  viewer.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    pinch.f = gap(e.touches) / pinch.d;
+    if (performance.now() - pinch.at > 140) commit();
+  }, { passive: false });
+  const endPinch = (e) => { if (pinch && e.touches.length < 2) { commit(); pinch = null; } };
+  viewer.addEventListener('touchend', endPinch, { passive: true });
+  viewer.addEventListener('touchcancel', endPinch, { passive: true });
+}
 
 // ---------------------------------------------------------------- safety net
 window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));
