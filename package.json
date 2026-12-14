@@ -1,7 +1,7 @@
 {
   "name": "docuview",
-  "version": "1.7.0",
-  "description": "A lightweight, modern document viewer for Windows and Linux",
+  "version": "1.8.0",
+  "description": "A lightweight, modern document viewer for Windows, Linux and Android",
   "main": "src/main/main.js",
   "author": "Subham Kumar Prusty",
   "license": "MIT",
@@ -10,8 +10,9 @@
     "start": "npm run vendor && electron .",
     "dist": "npm run vendor && electron-builder --win nsis portable --x64 --publish never",
     "dist:linux": "npm run vendor && electron-builder --linux AppImage deb --x64 --publish never",
-    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/zoom.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs && node tests/feedback.test.mjs",
-    "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always"
+    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/zoom.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs && node tests/feedback.test.mjs && node tests/android.test.cjs",
+    "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always",
+    "android:prepare": "node scripts/android-prepare.js"
   },
   "dependencies": {
     "word-extractor": "^1.0.4",
@@ -31,7 +32,7 @@
   "build": {
     "appId": "com.subham.docuview",
     "productName": "DocuView",
-    "copyright": "Copyright \u00a9 Subham Kumar Prusty",
+    "copyright": "Copyright © Subham Kumar Prusty",
     "directories": {
       "output": "dist",
       "buildResources": "build"

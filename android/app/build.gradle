@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Version comes from the workflow (-PdvVersionName=1.8.0 -PdvVersionCode=10800), which reads package.json.
+def dvName = project.findProperty('dvVersionName') ?: '0.0.0-dev'
+def dvCode = (project.findProperty('dvVersionCode') ?: '1').toString().toInteger()
+
+android {
+    namespace 'com.subham.docuview'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.subham.docuview'
+        minSdk 24
+        targetSdk 34
+        versionCode dvCode
+        versionName dvName
+    }
+
+    // Release signing: the key lives in GitHub secrets, never in the repo. Without it there is NO release build
+    // (we never ship a debug-signed APK, because it could not be updated later).
+    signingConfigs {
+        release {
+            def ks = System.getenv('DV_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storeType 'pkcs12'
+                storePassword System.getenv('DV_KEYSTORE_PASSWORD')
+                keyAlias 'docuview'
+                keyPassword System.getenv('DV_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (System.getenv('DV_KEYSTORE_FILE')) { signingConfig signingConfigs.release }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+    packaging { resources { excludes += ['/META-INF/{AL2.0,LGPL2.1}'] } }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

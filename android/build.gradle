@@ -1,0 +1,4 @@
+// DocuView for Android. The desktop app (Electron) lives one folder up and is not touched by this build.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}

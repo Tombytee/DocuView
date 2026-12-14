@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dv_brand">#0b57d0</color>
+    <color name="dv_light_bg">#f8f9fc</color>
+    <color name="dv_dark_bg">#202124</color>
+</resources>

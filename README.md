@@ -4,13 +4,13 @@
 
 # DocuView
 
-**A fast, lightweight and modern document viewer for Windows and Linux.**
+**A fast, lightweight and modern document viewer for Windows, Linux and Android.**
 Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all locally, nothing is uploaded.
 
 [![Download](https://img.shields.io/badge/Download-latest%20release-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Website](https://img.shields.io/badge/Website-tombytee.github.io%2FDocuView-1e8e3e?style=for-the-badge)](https://tombytee.github.io/DocuView/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20Android-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Electron](https://img.shields.io/badge/Built%20with-Electron%2033-47848f?style=for-the-badge)](https://www.electronjs.org/)
 [![Support](https://img.shields.io/badge/Support-via%20UPI-e0457b?style=for-the-badge)](https://tombytee.github.io/DocuView/#support)
 
@@ -30,7 +30,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
 - **Private by design** — sandboxed renderer, strict Content-Security-Policy, scripts and external images in documents are blocked.
 - **Automatic updates** — new versions download silently in the background. When one is ready, press **Install update** in Settings, or it installs by itself when you close the app. No popups.
-- **System integration** — appears in *Open with* for every supported format on Windows and Linux. DocuView never sets itself as the default app.
+- **System integration** — appears in *Open with* for every supported format on Windows, Linux and Android. DocuView never sets itself as the default app.
 
 <table>
 <tr>
@@ -55,6 +55,13 @@ Open the [**latest release**](https://github.com/Tombytee/DocuView/releases/late
 | **`DocuView-Linux-x.y.z.deb`** | Ubuntu, Debian, Linux Mint | `sudo apt install ./DocuView-Linux-x.y.z.deb`. Adds DocuView to your app menu and *Open with*. Download new versions by hand. |
 
 > The AppImage needs FUSE 2 on some systems (`sudo apt install libfuse2` on Ubuntu 22.04+; the package is `libfuse2t64` on Ubuntu 24.04). Or run it with `--appimage-extract-and-run`.
+
+### 🤖 Android (7.0 and newer)
+1. Download **`DocuView-Android-x.y.z.apk`** on your phone and open it.
+2. Android asks you to allow **Install unknown apps** for your browser or Files app, then tap **Install**. Google Play Protect may warn because the app is not from the Play Store: choose **Install anyway**.
+3. Open files with **Browse files**, or tap a document in any app and choose **DocuView**.
+
+The Android app uses the same viewer code as the desktop app with a phone layout (bottom navigation, pinch to zoom, Back closes the document). It opens every supported type except old binary `.doc` files, which need the desktop app (save them as `.docx`). It checks GitHub for new versions and opens the download for you; it does not install updates silently. Files are read on your phone and never uploaded.
 
 To make DocuView your default app for a type: right-click a file → **Open with → Choose another app → DocuView → Always**.
 
@@ -86,7 +93,7 @@ To make DocuView your default app for a type: right-click a file → **Open with
 
 ## 🛠️ Build from source
 
-Needs Node.js 20 (only to build; users need nothing). Windows packages are built on Windows, Linux packages on Linux.
+Needs Node.js 20 (only to build; users need nothing). Windows packages are built on Windows, Linux packages on Linux, the Android app on any system with the Android SDK.
 
 ```bash
 npm install
@@ -94,9 +101,12 @@ npm start        # run in development
 npm test         # unit tests
 npm run dist     # (on Windows) dist/DocuView-Setup-x.y.z.exe and dist/DocuView-Portable-x.y.z.exe
 npm run dist:linux  # (on Linux) dist/DocuView-Linux-x.y.z.AppImage and .deb
+npm run android:prepare   # copies the viewer into android/ (then build it with Gradle, see android/)
 ```
 
-No Windows or Linux PC? Push to GitHub — the **Build and release** workflow builds on `windows-latest`, then on `ubuntu-latest` (it also opens sample PDF/Word/Excel files in the real Linux app as a test), and publishes everything into one Release when the version in `package.json` is new. See [RELEASING.md](RELEASING.md).
+The Android app lives in `android/` (a small native Java shell around the same viewer). Releases are signed with a private key kept in GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`); see `RELEASING.md`.
+
+No Windows or Linux PC? Push to GitHub — the **Build and release** workflow builds on `windows-latest`, then on `ubuntu-latest` (the Linux packages, which it also tests by opening sample PDF/Word/Excel files in the real Linux app, and the signed Android APK), and publishes everything into one Release when the version in `package.json` is new. See [RELEASING.md](RELEASING.md).
 
 <details>
 <summary><b>Project layout</b></summary>
@@ -107,9 +117,10 @@ src/renderer/   UI (index.html, css/, js/app.js)
   js/viewers/   one module per format family
   js/lib/       RTF/ODF converters, CSV parser, spreadsheet grid, slide reader
 build/          icons and the Windows installer script (Open with registration)
+android/         Android app: native shell (MainActivity.java, manifest) around the same viewer
 src/main/smoke.js  CI-only self test used by the Linux build
 scripts/        copies browser libraries from node_modules at build time
-tests/          logic, updater, feedback, Windows-association and Linux packaging tests (+ fixtures/ for the smoke test)
+tests/          logic, updater, feedback, Windows-association, Linux packaging and Android tests (+ fixtures/ for the smoke test)
 ```
 </details>
 
