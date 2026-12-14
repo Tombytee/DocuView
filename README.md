@@ -9,10 +9,12 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 
 [![Download](https://img.shields.io/badge/Download-latest%20release-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Website](https://img.shields.io/badge/Website-tombytee.github.io%2FDocuView-1e8e3e?style=for-the-badge)](https://tombytee.github.io/DocuView/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](#license)
+[![License: MIT](https://img.shields.io/badge/License-MIT-5f6368?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-0b57d0?style=for-the-badge)](https://github.com/Tombytee/DocuView/releases/latest)
 [![Electron](https://img.shields.io/badge/Built%20with-Electron%2033-47848f?style=for-the-badge)](https://www.electronjs.org/)
 [![Support](https://img.shields.io/badge/Support-via%20UPI-e0457b?style=for-the-badge)](https://tombytee.github.io/DocuView/#support)
+
+<a href="https://rookieenough.github.io/Orion-Data/app/?id=docuview"><img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" alt="Get it on Orion Store" height="56"></a>
 
 <br>
 
@@ -157,4 +159,4 @@ You choose the amount. Thank you! The same QR code is inside the app under **Set
 
 ## License
 
-MIT © Subham Kumar Prusty
+[MIT](LICENSE) © Subham Kumar Prusty
