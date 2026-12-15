@@ -16,7 +16,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
@@ -42,7 +44,11 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -127,8 +133,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "DocuViewAndroid");
 
         handleIntent(getIntent());
-        if (b == null) web.loadUrl(ORIGIN + "/index.html");
-        else web.restoreState(b);
+        // restoring after Android killed the app in the background; if there is nothing to restore, start normally
+        if (b == null || web.restoreState(b) == null) web.loadUrl(ORIGIN + "/index.html");
     }
 
     @Override
@@ -143,7 +149,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (web != null) { web.removeJavascriptInterface("DocuViewAndroid"); web.destroy(); web = null; }
+        if (web != null) {
+            web.removeJavascriptInterface("DocuViewAndroid");
+            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 
@@ -238,11 +249,25 @@ public class MainActivity extends Activity {
         String json = null;
         if (res == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
+            makeRoomForPermission();
             try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
             allowed.add(uri.toString());
             json = describe(uri, data.getType());
         }
         deliver("__dvPicked", json);
+    }
+
+    /** Android keeps only 128 (older versions) or 512 persisted file permissions. Free the oldest so "Recent" never stops working. */
+    private void makeRoomForPermission() {
+        try {
+            List<UriPermission> all = new ArrayList<>(getContentResolver().getPersistedUriPermissions());
+            if (all.size() < 100) return;
+            Collections.sort(all, new Comparator<UriPermission>() {
+                @Override public int compare(UriPermission a, UriPermission b) { return Long.compare(a.getPersistedTime(), b.getPersistedTime()); }
+            });
+            for (int i = 0; i < all.size() - 90; i++)
+                getContentResolver().releasePersistableUriPermission(all.get(i).getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception ignored) { }
     }
 
     private void deliver(String fn, String json) {
@@ -346,6 +371,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean openExternal(String url) { return bridgeOpenExternal(url); }
+
+        /** Short vibration for nav taps, double-tap zoom and reaching the zoom limit. Respects the system touch-feedback setting. */
+        @JavascriptInterface
+        public void haptic(final String kind) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (web == null) return;
+                int c = "tick".equals(kind) ? HapticFeedbackConstants.CLOCK_TICK
+                        : Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+                web.performHapticFeedback(c);
+            }});
+        }
 
         @JavascriptInterface
         public boolean copy(String text) {

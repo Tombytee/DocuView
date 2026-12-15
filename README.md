@@ -61,7 +61,7 @@ Open the [**latest release**](https://github.com/Tombytee/DocuView/releases/late
 2. Android asks you to allow **Install unknown apps** for your browser or Files app, then tap **Install**. Google Play Protect may warn because the app is not from the Play Store: choose **Install anyway**.
 3. Open files with **Browse files**, or tap a document in any app and choose **DocuView**.
 
-The Android app uses the same viewer code as the desktop app with a phone layout (bottom navigation, pinch to zoom, Back closes the document). It opens every supported type except old binary `.doc` files, which need the desktop app (save them as `.docx`). It checks GitHub for new versions and opens the download for you; it does not install updates silently. Files are read on your phone and never uploaded.
+The Android app uses the same viewer code as the desktop app with a phone layout: bottom navigation, bottom-sheet dialogs, smooth **pinch to zoom**, **double-tap to zoom**, a page counter while you scroll, text documents that reflow to fit the screen, light haptic feedback, and Back closes the document. It opens every supported type except old binary `.doc` files, which need the desktop app (save them as `.docx`). It checks GitHub for new versions and opens the download for you; it does not install updates silently. Files are read on your phone and never uploaded.
 
 To make DocuView your default app for a type: right-click a file → **Open with → Choose another app → DocuView → Always**.
 

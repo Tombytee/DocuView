@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark phones: no white flash while the app starts -->
+    <style name="DocuViewTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/dv_dark_bg</item>
+        <item name="android:statusBarColor">@color/dv_dark_bg</item>
+        <item name="android:navigationBarColor">@color/dv_dark_bg</item>
+    </style>
+</resources>
