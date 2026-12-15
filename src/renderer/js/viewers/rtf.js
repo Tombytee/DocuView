@@ -9,5 +9,5 @@ export async function render(file, viewer, ctx) {
   host.append(el('div', 'paper rtf-body', html || '<p><br></p>'));
   viewer.append(host);
   if (hasPict) ctx.notice('Pictures embedded in RTF files are not displayed.');
-  return domController(viewer, host);
+  return domController(viewer, host, { reflow: true });
 }

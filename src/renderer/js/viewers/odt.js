@@ -15,5 +15,5 @@ export async function render(file, viewer, ctx) {
   host.append(el('div', 'paper odf-body', html));
   viewer.append(host);
   ctx.notice('OpenDocument text is shown as a continuous page (approximate layout, no page breaks).');
-  return domController(viewer, host, { destroy() { urls.forEach((u) => URL.revokeObjectURL(u)); } });
+  return domController(viewer, host, { reflow: true, destroy() { urls.forEach((u) => URL.revokeObjectURL(u)); } });
 }

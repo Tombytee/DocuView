@@ -160,6 +160,8 @@
       },
       copy: async function (text) { return typeof text === 'string' && text.length <= 30000 && !!B.copy(text); },
     },
+    // a short vibration, only for the three known kinds; anything else is ignored
+    haptic: function (kind) { if (kind === 'tick' || kind === 'limit' || kind === 'confirm') { try { B.haptic(kind); } catch (e) { /* older native shell */ } } },
     openExternal: function (url) { var u = safeUrl(url); if (u) B.openExternal(u); },
     copyText: async function (t) { return String(t) === UPI_ID && !!B.copy(UPI_ID); },
     onOpenPath: function (cb) { openCb = cb; pendingOpen.splice(0).forEach(cb); },

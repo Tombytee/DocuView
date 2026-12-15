@@ -94,6 +94,9 @@ export function availSize(el) {
 }
 
 export function domController(viewer, host, extra = {}) {
+  // Text-like documents (plain text, Markdown, RTF, ODT, old .doc) have no fixed page size. On a phone they reflow to the
+  // screen width at a readable size instead of being shrunk like a printed page.
+  if (extra.reflow && window.api && window.api.platform === 'android') host.classList.add('reflow');
   return {
     zoomable: true,
     minZoom: 0.25,

@@ -20,5 +20,5 @@ export async function render(file, viewer, ctx) {
   });
   host.append(paper);
   viewer.append(host);
-  return domController(viewer, host);
+  return domController(viewer, host, { reflow: true });
 }

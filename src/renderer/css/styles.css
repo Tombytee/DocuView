@@ -415,3 +415,50 @@ html.android #drop-overlay { display: none !important; }
 @media (min-width: 721px) {
   html.android #toolbar { order: 0; flex: 1; padding: 0; }
 }
+
+/* ======================= Android: native feel (all scoped to html.android) ======================= */
+html.android { -webkit-text-size-adjust: 100%; }
+html.android body { overscroll-behavior: none; }
+html.android * { -webkit-tap-highlight-color: transparent; }
+html.android #sidebar, html.android #topbar, html.android #toolbar, html.android .view, html.android dialog, html.android .row, html.android button { -webkit-touch-callout: none; }
+html.android #viewer, html.android #viewer * { -webkit-user-select: text; user-select: text; }
+html.android input, html.android textarea { -webkit-user-select: text; user-select: text; }
+
+/* Large documents: no fade-in on a huge element (it forces a giant GPU layer), cheaper layout per page */
+html.android #viewer > * { animation: none; }
+html.android .pdf-page { contain: layout paint; }
+html.android #viewer.pinching { overscroll-behavior: none; }
+
+/* Touch feedback: a Material state layer that appears at once on press and fades out gently */
+html.android button, html.android .nav .pill, html.android .row, html.android .chip { transition: background-color .25s ease, transform .12s ease; }
+html.android button:active, html.android .row:active, html.android .chip:active { transition-duration: 0s; }
+html.android button.primary:active, html.android button.tonal:active, html.android .dropzone .primary:active { transform: scale(.97); filter: brightness(.94); }
+html.android .nav:active .pill { background: var(--press); transition-duration: 0s; }
+html.android .nav.active .pill { animation: pill-in .22s cubic-bezier(.2, 0, 0, 1); }
+@keyframes pill-in { from { transform: scaleX(.6); } to { transform: none; } }
+html.android .nav { min-height: 56px; }
+html.android .row:active { background: var(--press); }
+
+/* Text documents reflow to the screen instead of being shrunk like a printed page */
+html.android .doc-host.reflow { width: auto; max-width: 100%; }
+html.android .reflow .paper { width: auto; max-width: 100%; box-sizing: border-box; padding: 18px 16px; overflow-wrap: anywhere; }
+html.android .reflow .paper img, html.android .reflow .paper svg, html.android .reflow .paper video { max-width: 100%; height: auto; }
+html.android .reflow .paper pre, html.android .reflow .paper table { max-width: 100%; overflow-x: auto; display: block; }
+html.android .reflow .text-paper pre { font-size: 13px; }
+
+/* Floating "page 3 / 12" chip while scrolling a paged document */
+#page-chip { display: none; }
+html.android #page-chip { display: block; position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); z-index: 35; padding: 7px 14px; border-radius: 16px; background: var(--inverse-surface); color: var(--inverse-on); font: 600 13px/1 var(--font); letter-spacing: .2px; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); font-variant-numeric: tabular-nums; }
+html.android #page-chip.show { opacity: .94; transform: translate(-50%, 0); }
+body.reduce-motion #page-chip { transition: none; }
+
+/* Dialogs become bottom sheets on phones */
+@media (max-width: 720px) {
+  html.android dialog { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; border-radius: 28px 28px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); max-height: min(90vh, calc(100dvh - 24px)); box-shadow: 0 -2px 16px rgba(0, 0, 0, .25); }
+  html.android dialog[open] { animation: sheet-up .3s cubic-bezier(.2, 0, 0, 1); }
+  html.android dialog::before { content: ""; display: block; width: 32px; height: 4px; border-radius: 2px; background: var(--outline-var); margin: -12px auto 14px; }
+  html.android #donate-dialog, html.android #feedback-dialog { width: 100%; max-width: none; max-height: min(90vh, calc(100dvh - 24px)); }
+  html.android .dlg-actions button { min-height: 48px; }
+}
+@keyframes sheet-up { from { transform: translateY(48px); opacity: .4; } to { transform: none; opacity: 1; } }
+body.reduce-motion dialog[open] { animation: none !important; }

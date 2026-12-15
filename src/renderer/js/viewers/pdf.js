@@ -83,7 +83,11 @@ export async function render(file, viewer, ctx) {
       const vp = page.getViewport({ scale: scale(), rotation: (page.rotate + rot) % 360 });
       e.div.style.width = Math.floor(vp.width) + 'px';
       e.div.style.height = Math.floor(vp.height) + 'px';
-      const out = Math.min(window.devicePixelRatio || 1, window.api.lowEnd ? 1.25 : 2);
+      let out = Math.min(window.devicePixelRatio || 1, window.api.lowEnd ? 1.25 : 2);
+      // A page zoomed far in can be tens of megapixels; phones (and old PCs) run out of memory long before that.
+      // Above the cap the page is drawn at a lower resolution than the screen, which is blurry but never crashes.
+      const maxPx = window.api.lowEnd ? 8e6 : 16e6;
+      if (vp.width * vp.height * out * out > maxPx) out = Math.sqrt(maxPx / (vp.width * vp.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(vp.width * out);
       canvas.height = Math.floor(vp.height * out);
@@ -141,7 +145,7 @@ export async function render(file, viewer, ctx) {
       }
       pump();
     },
-    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : '1400px 0px' }
+    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : window.api.platform === 'android' ? '900px 0px' : '1400px 0px' }
   );
   entries.forEach((e) => io.observe(e.div));
 
@@ -160,14 +164,31 @@ export async function render(file, viewer, ctx) {
   const onScroll = () => { if (!raf) raf = requestAnimationFrame(updateCurrent); };
   viewer.addEventListener('scroll', onScroll, { passive: true });
 
-  function relayout() {
+  // After a zoom change a page that is on screen keeps showing its old picture, stretched to the new size, until the
+  // sharp one is ready. Before this the pages went blank and were redrawn one after another, which looked like lag.
+  function keepStretched(e) {
+    const canvas = e.div.querySelector('canvas');
+    if (!canvas) { release(e); return; }
+    e.gen++;
+    if (e.task) { try { e.task.cancel(); } catch { /* ignore */ } e.task = null; }
+    canvas.style.width = e.div.style.width;
+    canvas.style.height = e.div.style.height;
+    const tl = e.div.querySelector('.textLayer');
+    if (tl) tl.remove();
+    e.rendered = false;
+    e.rendering = false;
+    e.textDivs = [];
+    e.strs = [];
+  }
+
+  function relayout(hard = false) {
     const cur = entries[state.page - 1];
     const frac = cur.div.offsetHeight ? (viewer.scrollTop - cur.div.offsetTop) / cur.div.offsetHeight : 0;
     const cx = viewer.scrollWidth ? (viewer.scrollLeft + viewer.clientWidth / 2) / viewer.scrollWidth : 0.5;
     for (const e of entries) {
       sizeEntry(e);
       if (e.rendered || e.rendering) {
-        release(e);
+        if (e.rendered && e.visible && !hard) keepStretched(e); else release(e);
         if (e.visible && !queue.includes(e)) queue.push(e);
       }
     }
@@ -249,7 +270,7 @@ export async function render(file, viewer, ctx) {
       const e = entries[Math.min(N, Math.max(1, n)) - 1];
       viewer.scrollTop = e.div.offsetTop - 12;
     },
-    rotate(deg) { rot = (rot + deg + 360) % 360; relayout(); },
+    rotate(deg) { rot = (rot + deg + 360) % 360; relayout(true); },
     search,
     clearSearch() { query = ''; matches = []; cur = -1; clearHighlights(); },
     destroy() {

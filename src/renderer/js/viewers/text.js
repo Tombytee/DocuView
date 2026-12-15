@@ -66,5 +66,5 @@ export async function render(file, viewer, ctx) {
     io.observe(sentinel);
     ctx.notice('Large file: it loads progressively as you scroll, so Find only covers the parts already loaded.');
   }
-  return domController(viewer, host, { destroy() { if (io) io.disconnect(); } });
+  return domController(viewer, host, { reflow: true, destroy() { if (io) io.disconnect(); } });
 }

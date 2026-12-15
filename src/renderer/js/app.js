@@ -256,7 +256,8 @@ async function openFile(file) {
     api.setDocOpen(true);
     configureToolbar();
     if (ctrl.zoomable) {
-      if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
+      if (api.platform === 'android' && ctrl.reflow) setZoom(1, 'fixed'); // text reflows to the screen, no shrinking
+      else if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
     }
     await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
     settings.opens = (settings.opens || 0) + 1; saveSettings();
@@ -617,22 +618,24 @@ if (api.platform === 'android') {
   $('#b-donate-upi').hidden = false;
   $('#b-donate-upi').addEventListener('click', () => api.openExternal(`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Subham Kumar Prusty')}&cu=INR&tn=DocuView`));
   window.addEventListener('dv-update-available', (e) => toast(`DocuView ${e.detail.version} is available. Open Settings to download it.`, 6000));
-  // Pinch to zoom: the zoom follows the fingers (throttled, because re-laying out a PDF is not free) and settles when they lift.
-  let pinch = null;
-  const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  const commit = () => { pinch.at = performance.now(); setZoom(pinch.z * pinch.f, 'fixed'); };
-  viewer.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 2 && state.ctrl && state.ctrl.zoomable) pinch = { d: gap(e.touches), z: state.zoom, f: 1, at: 0 };
+  document.querySelectorAll('#sidebar .nav').forEach((n) => n.addEventListener('click', () => api.haptic('tick')));
+  // A small "3 / 12" chip while you scroll through a paged document
+  const chip = $('#page-chip');
+  let chipTimer = 0, chipRaf = 0;
+  viewer.addEventListener('scroll', () => {
+    if (state.view !== 'doc' || state.pages < 2 || chipRaf) return;
+    chipRaf = requestAnimationFrame(() => {
+      chipRaf = 0;
+      chip.textContent = `${state.page} / ${state.pages}`;
+      chip.classList.add('show');
+      clearTimeout(chipTimer);
+      chipTimer = setTimeout(() => chip.classList.remove('show'), 1100);
+    });
   }, { passive: true });
-  viewer.addEventListener('touchmove', (e) => {
-    if (!pinch || e.touches.length !== 2) return;
-    e.preventDefault();
-    pinch.f = gap(e.touches) / pinch.d;
-    if (performance.now() - pinch.at > 140) commit();
-  }, { passive: false });
-  const endPinch = (e) => { if (pinch && e.touches.length < 2) { commit(); pinch = null; } };
-  viewer.addEventListener('touchend', endPinch, { passive: true });
-  viewer.addEventListener('touchcancel', endPinch, { passive: true });
+  // Pinch to zoom and double-tap zoom: the document is scaled on the GPU while the fingers move and the real zoom is
+  // applied once when they lift (see touch-zoom.js). Loaded only here, so the desktop app never downloads it.
+  import('./touch-zoom.js').then((m) => m.initTouchZoom({ viewer, state, setZoom, fit, haptic: (k) => api.haptic && api.haptic(k) }))
+    .catch((e) => console.error('touch zoom unavailable', e));
 }
 
 // ---------------------------------------------------------------- safety net
