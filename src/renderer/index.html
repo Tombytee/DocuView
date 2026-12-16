@@ -209,6 +209,13 @@
   <p class="dn-thanks">Thank you for using DocuView. Subham</p>
   <div class="dlg-actions"><button id="b-donate-close" class="ghost">Close</button><button id="b-donate-upi" class="primary" hidden><svg class="i"><use href="#i-heart"/></svg><span>Open UPI app</span></button></div>
 </dialog>
+<dialog id="update-dialog" aria-labelledby="upd-title">
+  <div class="upd-head"><span class="sc-icon"><svg class="i"><use href="#i-download"/></svg></span><div><h3 id="upd-title">Update available</h3><p id="upd-sub"></p></div></div>
+  <div id="upd-notes" class="upd-notes" hidden></div>
+  <div id="upd-progress" class="upd-progress" hidden><div class="upd-track"><i id="upd-bar"></i></div><span id="upd-pct">0%</span></div>
+  <p id="upd-msg" class="upd-msg" hidden></p>
+  <div class="dlg-actions"><button id="b-upd-later" class="ghost">Later</button><button id="b-upd-go" class="primary"><svg class="i"><use href="#i-download"/></svg><span>Download</span></button></div>
+</dialog>
 <dialog id="feedback-dialog" aria-labelledby="fb-title">
   <form id="fb-form" novalidate>
     <div class="dn-head fb-head"><span class="sc-icon"><svg class="i"><use href="#i-chat"/></svg></span><h3 id="fb-title">Send feedback</h3></div>

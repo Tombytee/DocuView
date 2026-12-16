@@ -22,4 +22,6 @@ Release builds are made by GitHub Actions and signed with the key stored in repo
 `.keystore` file.
 
 ## Version
+The app updates itself through `DownloadManager` + `FileProvider` (`res/xml/update_paths.xml`); it needs the `REQUEST_INSTALL_PACKAGES` permission and only accepts the release URL `https://github.com/Tombytee/DocuView/releases/download/vX.Y.Z/DocuView-Android-X.Y.Z.apk`.
+
 `versionName` is the version in `package.json`; `versionCode = major*10000 + minor*100 + patch` (1.8.0 -> 10800).

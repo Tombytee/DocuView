@@ -2,6 +2,7 @@ package com.subham.docuview;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -9,13 +10,18 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.UriPermission;
+import android.content.pm.PackageInfo;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +37,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONArray;
@@ -38,6 +45,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -69,6 +77,8 @@ public class MainActivity extends Activity {
     private static final String PREFS = "docuview";
     private static final String UPI_ID = "subhamkumarprusty582-1@okicici";
     private static final String RELEASE_API = "https://api.github.com/repos/Tombytee/DocuView/releases/latest";
+    private static final String UPDATE_BASE = "https://github.com/Tombytee/DocuView/releases/download/";
+    private static final String APK_MIME = "application/vnd.android.package-archive";
 
     private WebView web;
     private boolean pageReady = false;
@@ -77,6 +87,11 @@ public class MainActivity extends Activity {
     private boolean initialConsumed = false;
     private final Set<String> allowed = new HashSet<>(); // content URIs the user handed us in this session
     private boolean dark = false;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private long dlId = -1;                 // DownloadManager id of the update being downloaded
+    private String dlVersion = "";
+    private boolean polling = false;
+    private String pendingInstall = null;   // version to install as soon as the user allows "install unknown apps"
 
     @Override
     protected void onCreate(Bundle b) {
@@ -84,6 +99,9 @@ public class MainActivity extends Activity {
         SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
         dark = sp.getBoolean("dark", (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
         applyBars(dark);
+        dlId = sp.getLong("dlId", -1);
+        dlVersion = sp.getString("dlVer", "");
+        cleanOldUpdates();
 
         web = new WebView(this);
         web.setBackgroundColor(dark ? Color.parseColor("#202124") : Color.parseColor("#f8f9fc"));
@@ -149,6 +167,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacksAndMessages(null);
+        polling = false;
         if (web != null) {
             web.removeJavascriptInterface("DocuViewAndroid");
             if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
@@ -268,6 +288,188 @@ public class MainActivity extends Activity {
             for (int i = 0; i < all.size() - 90; i++)
                 getContentResolver().releasePersistableUriPermission(all.get(i).getUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception ignored) { }
+    }
+
+
+    // ------------------------------------------------------------------ app updates (DownloadManager)
+
+    private File updateDir() { return getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS); }
+
+    private File updateFile(String version) {
+        File d = updateDir();
+        return d == null ? null : new File(d, "DocuView-Android-" + version + ".apk");
+    }
+
+    private static boolean validVersion(String v) { return v != null && v.matches("[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}"); }
+
+    /** A finished download counts only if it is a real APK of this very app. Android still checks the signature itself. */
+    private boolean validApk(File f) {
+        try {
+            if (f == null || !f.isFile() || f.length() < 500000L) return false;
+            PackageInfo pi = getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
+            return pi != null && getPackageName().equals(pi.packageName);
+        } catch (Exception e) { return false; }
+    }
+
+    /** Removes old update files (the one for the version we are running, and anything but {@code keep}). */
+    private void deleteApks(String keep) {
+        try {
+            File d = updateDir();
+            File[] all = d == null ? null : d.listFiles();
+            if (all == null) return;
+            for (File f : all) {
+                String n = f.getName();
+                if (n.startsWith("DocuView-Android-") && n.endsWith(".apk") && (keep == null || !n.equals("DocuView-Android-" + keep + ".apk"))) f.delete();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void cleanOldUpdates() {
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                String mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                File d = updateDir();
+                File f = (mine == null || d == null) ? null : new File(d, "DocuView-Android-" + mine + ".apk");
+                if (f != null && f.isFile()) f.delete();
+            } catch (Exception ignored) { }
+        }}).start();
+    }
+
+    private void sendProgress(String state, int percent, String reason) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("state", state); o.put("percent", percent); o.put("version", dlVersion);
+            if (reason != null) o.put("reason", reason);
+            deliver("__dvUpdateProgress", o.toString());
+        } catch (JSONException ignored) { }
+    }
+
+    private void saveDownload() {
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putLong("dlId", dlId).putString("dlVer", dlVersion).apply();
+    }
+
+    private final Runnable pollTask = new Runnable() {
+        @Override public void run() {
+            polling = false;
+            if (dlId == -1) return;
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            Cursor c = null;
+            int status = -1, reason = 0; long so = 0, total = 0;
+            try {
+                c = dm.query(new DownloadManager.Query().setFilterById(dlId));
+                if (c != null && c.moveToFirst()) {
+                    status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                    so = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                }
+            } catch (Exception ignored) {
+            } finally { if (c != null) c.close(); }
+            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                dlId = -1; saveDownload();
+                if (validApk(updateFile(dlVersion))) sendProgress("done", 100, null);
+                else { deleteApks(null); sendProgress("failed", 0, "corrupt"); }
+            } else if (status == DownloadManager.STATUS_FAILED) {
+                dlId = -1; saveDownload(); deleteApks(null);
+                sendProgress("failed", 0, "error " + reason);
+            } else if (status == -1) {
+                dlId = -1; saveDownload();            // removed (cancelled) from outside
+                sendProgress("cancelled", 0, null);
+            } else {
+                int pct = total > 0 ? (int) Math.min(99, so * 100 / total) : 0;
+                sendProgress("downloading", pct, null);
+                startPolling(400);
+            }
+        }
+    };
+
+    private void startPolling(long delay) {
+        if (polling) return;
+        polling = true;
+        ui.postDelayed(pollTask, delay);
+    }
+
+    private void startUpdateDownload(String version, String url) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            File f = updateFile(version);
+            if (f == null || dm == null) { dlVersion = version; sendProgress("failed", 0, "storage"); return; }
+            if (validApk(f)) { dlVersion = version; sendProgress("done", 100, null); return; }
+            // already downloading this version (e.g. the app was restarted meanwhile)? just follow it
+            if (dlId != -1 && version.equals(dlVersion)) {
+                Cursor c = dm.query(new DownloadManager.Query().setFilterById(dlId));
+                try {
+                    if (c != null && c.moveToFirst()) {
+                        int st = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                        if (st == DownloadManager.STATUS_RUNNING || st == DownloadManager.STATUS_PENDING || st == DownloadManager.STATUS_PAUSED) {
+                            sendProgress("downloading", 0, null); startPolling(0); return;
+                        }
+                    }
+                } finally { if (c != null) c.close(); }
+            }
+            if (dlId != -1) { try { dm.remove(dlId); } catch (Exception ignored) { } }
+            deleteApks(null);
+            DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(url));
+            rq.setTitle("DocuView " + version);
+            rq.setDescription("Downloading the update");
+            rq.setMimeType(APK_MIME);
+            rq.addRequestHeader("User-Agent", "DocuView-Android");
+            rq.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            rq.setAllowedOverMetered(true);
+            rq.setAllowedOverRoaming(true);
+            rq.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, f.getName());
+            dlVersion = version;
+            dlId = dm.enqueue(rq);
+            saveDownload();
+            sendProgress("downloading", 0, null);
+            startPolling(300);
+        } catch (Exception e) {
+            dlId = -1; saveDownload();
+            sendProgress("failed", 0, "start");
+        }
+    }
+
+    private void cancelUpdateDownload() {
+        try {
+            if (dlId != -1) ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).remove(dlId);
+        } catch (Exception ignored) { }
+        dlId = -1; saveDownload(); deleteApks(null);
+        sendProgress("cancelled", 0, null);
+    }
+
+    /** Hands the downloaded APK to Android's installer. The user still confirms on the system screen. */
+    private void installUpdateNow(String version) {
+        File f = updateFile(version);
+        if (!validApk(f)) { dlVersion = version; sendProgress("failed", 0, "missing"); return; }
+        dlVersion = version;
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstall = version;
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                sendProgress("needperm", 100, null);
+            } catch (Exception e) { pendingInstall = null; sendProgress("failed", 0, "settings"); }
+            return;
+        }
+        try {
+            Uri u = FileProvider.getUriForFile(this, getPackageName() + ".updates", f);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(u, APK_MIME);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+            sendProgress("installing", 100, null);
+        } catch (Exception e) {
+            sendProgress("failed", 0, "installer");
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (dlId != -1) startPolling(0);
+        if (pendingInstall != null && Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) {
+            String v = pendingInstall; pendingInstall = null;
+            installUpdateNow(v);
+        }
     }
 
     private void deliver(String fn, String json) {
@@ -411,6 +613,28 @@ public class MainActivity extends Activity {
             }});
         }
 
+
+        /** Starts the download of the update through Android's DownloadManager. Only our own GitHub release URL is accepted. */
+        @JavascriptInterface
+        public boolean downloadUpdate(final String url, final String version) {
+            if (!validVersion(version) || url == null || !url.equals(UPDATE_BASE + "v" + version + "/DocuView-Android-" + version + ".apk")) return false;
+            runOnUiThread(new Runnable() { @Override public void run() { startUpdateDownload(version, url); } });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void cancelUpdate() {
+            runOnUiThread(new Runnable() { @Override public void run() { cancelUpdateDownload(); } });
+        }
+
+        /** Opens the system installer for the APK that was downloaded for this version. */
+        @JavascriptInterface
+        public boolean installUpdate(final String version) {
+            if (!validVersion(version)) return false;
+            runOnUiThread(new Runnable() { @Override public void run() { installUpdateNow(version); } });
+            return true;
+        }
+
         /** Looks for a newer APK on GitHub. The page never talks to GitHub itself (its security policy forbids it). */
         @JavascriptInterface
         public void checkUpdate() {
@@ -429,16 +653,25 @@ public class MainActivity extends Activity {
                     JSONObject rel = new JSONObject(sb.toString());
                     String tag = rel.optString("tag_name", "");
                     String url = "";
+                    long size = 0;
                     JSONArray assets = rel.optJSONArray("assets");
                     if (assets != null) for (int i = 0; i < assets.length(); i++) {
                         JSONObject a = assets.getJSONObject(i);
                         String n = a.optString("name", "");
                         String dl = a.optString("browser_download_url", "");
-                        if (n.toLowerCase(Locale.ROOT).endsWith(".apk") && dl.startsWith("https://github.com/Tombytee/DocuView/")) { url = dl; break; }
+                        if (n.toLowerCase(Locale.ROOT).endsWith(".apk") && dl.startsWith("https://github.com/Tombytee/DocuView/")) { url = dl; size = a.optLong("size", 0); break; }
                     }
                     JSONObject o = new JSONObject();
                     if (url.isEmpty() || tag.isEmpty()) o.put("error", "no apk");
-                    else { o.put("version", tag.replaceFirst("^v", "")); o.put("url", url); }
+                    else {
+                        String ver = tag.replaceFirst("^v", "");
+                        o.put("version", ver); o.put("url", url); o.put("size", size);
+                        String body = rel.optString("body", "");
+                        o.put("notes", body.length() > 6000 ? body.substring(0, 6000) : body);
+                        boolean have = false;
+                        if (validVersion(ver)) { have = validApk(updateFile(ver)); if (dlId == -1) deleteApks(ver); }
+                        o.put("cached", have);
+                    }
                     out = o.toString();
                 } catch (Exception e) {
                     out = "{\"error\":\"offline\"}";

@@ -50,9 +50,10 @@
     return n;
   }
 
-  // ---- updates: Android apps are not self-installing, so we look at the latest GitHub release and offer the APK
-  var ustate = { status: 'idle' }, ucbs = [], lastCheck = 0, silentCheck = false;
-  function setUpdate(s) { ustate = s; ucbs.forEach(function (cb) { cb(s); }); }
+  // ---- updates: the native side looks at the latest GitHub release, downloads the APK with Android's DownloadManager
+  // and hands it to the system installer. The page only shows the state.
+  var ustate = { status: 'idle' }, ucbs = [], lastCheck = 0, silentCheck = false, avail = null;
+  function setUpdate(s) { ustate = s; ucbs.slice().forEach(function (cb) { cb(s); }); }
   function newer(a, b) {
     var x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number);
     for (var i = 0; i < 3; i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; }
@@ -60,25 +61,42 @@
   }
   window.__dvUpdate = function (s) {
     var r = parse(s), quiet = silentCheck; silentCheck = false;
-    if (!r || r.error) { setUpdate({ status: quiet ? 'idle' : 'error' }); return; }
-    if (newer(r.version, info.version)) {
-      setUpdate({ status: 'ready', version: String(r.version).replace(/^v/, ''), url: r.url, manual: true });
-      window.dispatchEvent(new CustomEvent('dv-update-available', { detail: { version: String(r.version).replace(/^v/, '') } }));
-    } else setUpdate({ status: 'uptodate' });
+    if (!r || r.error) { if (ustate.status === 'checking' || !quiet) setUpdate({ status: quiet ? 'idle' : 'error' }); return; }
+    var v = String(r.version).replace(/^v/, '');
+    if (!newer(v, info.version)) { setUpdate({ status: 'uptodate' }); return; }
+    // a download for this version is already running: keep showing it
+    if (ustate.status === 'downloading' && ustate.version === v) return;
+    avail = { version: v, url: r.url, size: Number(r.size) || 0, notes: String(r.notes || ''), cached: !!r.cached };
+    setUpdate(r.cached ? { status: 'ready', native: true, version: v, size: avail.size, notes: avail.notes }
+                       : { status: 'available', native: true, version: v, url: r.url, size: avail.size, notes: avail.notes });
+    window.dispatchEvent(new CustomEvent('dv-update-available', { detail: { version: v, notes: avail.notes, size: avail.size, auto: quiet, cached: avail.cached } }));
+  };
+  window.__dvUpdateProgress = function (s) {
+    var r = parse(s); if (!r) return;
+    var v = String(r.version || (avail && avail.version) || '');
+    var base = avail && avail.version === v ? avail : { version: v, size: 0, notes: '' };
+    switch (r.state) {
+      case 'downloading': setUpdate({ status: 'downloading', native: true, version: v, percent: r.percent || 0, size: base.size, notes: base.notes }); break;
+      case 'done': setUpdate({ status: 'ready', native: true, version: v, size: base.size, notes: base.notes }); break;
+      case 'failed': setUpdate({ status: 'available', native: true, version: v, url: base.url, size: base.size, notes: base.notes, failed: r.reason || 'failed' }); break;
+      case 'cancelled': setUpdate(base.url ? { status: 'available', native: true, version: v, url: base.url, size: base.size, notes: base.notes } : { status: 'idle' }); break;
+      case 'needperm': window.dispatchEvent(new CustomEvent('dv-update-needperm')); break;
+      case 'installing': window.dispatchEvent(new CustomEvent('dv-update-installing')); break;
+    }
   };
   function checkNow(quiet) {
-    if (ustate.status === 'checking') return;
+    if (ustate.status === 'checking' || ustate.status === 'downloading') return;
     lastCheck = Date.now(); silentCheck = !!quiet;
     if (!quiet) setUpdate({ status: 'checking' });
     B.checkUpdate();
   }
-  // One quiet check a little after start (at most every 12 hours); a newer version shows a small notice.
+  // A quiet check right after the app opens (at most every 30 minutes). A newer version opens the update dialog.
   setTimeout(function () {
     var last = Number(localStorage.getItem('docuview.lastUpdateCheck') || 0);
-    if (Date.now() - last < 12 * 3600 * 1000) return;
+    if (Date.now() - last < 30 * 60 * 1000) return;
     try { localStorage.setItem('docuview.lastUpdateCheck', String(Date.now())); } catch (e) { /* ignore */ }
     checkNow(true);
-  }, 20000);
+  }, 2500);
 
   // ---- hardware back button / back gesture: the app decides what "back" means
   window.__dvBack = function () { return !!(window.__dvHandleBack && window.__dvHandleBack()); };
@@ -99,11 +117,32 @@
     appVersion: info.version || '',
     maxMb: MAX_MB,
     update: {
-      check: async function () { checkNow(false); return ustate; },
+      // resolves with the result of the check (up to date, available, error ...)
+      check: function () {
+        if (ustate.status === 'downloading') return Promise.resolve(ustate);
+        return new Promise(function (resolve) {
+          var done = false, cb = function (s) {
+            if (done || s.status === 'checking') return;
+            done = true; ucbs.splice(ucbs.indexOf(cb), 1); clearTimeout(t); resolve(s);
+          };
+          var t = setTimeout(function () { if (!done) { cb(ustate.status === 'checking' ? { status: 'error' } : ustate); if (ustate.status === 'checking') setUpdate({ status: 'error' }); } }, 15000);
+          ucbs.push(cb);
+          checkNow(false);
+        });
+      },
       state: async function () { return ustate; },
+      download: async function () {
+        if (ustate.status !== 'available' || !ustate.url) return false;
+        var v = ustate.version, u = ustate.url;
+        setUpdate(Object.assign({}, ustate, { status: 'downloading', percent: 0, failed: '' }));
+        var ok = !!B.downloadUpdate(u, v);
+        if (!ok) setUpdate(Object.assign({}, ustate, { status: 'available', failed: 'start' }));
+        return ok;
+      },
+      cancel: async function () { B.cancelUpdate(); return true; },
       install: async function () {
-        if (ustate.status !== 'ready' || !ustate.url) return false;
-        return !!B.openExternal(ustate.url);
+        if (ustate.status !== 'ready') return false;
+        return !!B.installUpdate(ustate.version);
       },
       onStatus: function (cb) { ucbs.push(cb); },
       onInstalled: noop,
