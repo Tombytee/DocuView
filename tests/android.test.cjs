@@ -25,7 +25,11 @@ ok(/^\d+\.\d+\.\d+$/.test(pkg.version), 'plain x.y.z version');
 // ---- 2. manifest: permissions, and every format the desktop installer registers is also offered on Android
 const man = rd('android/app/src/main/AndroidManifest.xml');
 const perms = [...man.matchAll(/<uses-permission android:name="([^"]+)"/g)].map((m) => m[1]);
-ok(perms.length === 1 && perms[0] === 'android.permission.INTERNET', 'only INTERNET permission: ' + perms);
+ok(perms.slice().sort().join() === 'android.permission.INTERNET,android.permission.REQUEST_INSTALL_PACKAGES', 'only INTERNET and REQUEST_INSTALL_PACKAGES (to install the update): ' + perms);
+ok(/<provider[^>]*androidx\.core\.content\.FileProvider[^>]*android:exported="false"[^>]*android:grantUriPermissions="true"|<provider[^>]*android:exported="false"[^>]*FileProvider/s.test(man) && /\$\{applicationId\}\.updates/.test(man), 'FileProvider must be private (exported=false) and named <applicationId>.updates');
+const paths = rd('android/app/src/main/res/xml/update_paths.xml');
+ok(/<external-files-path[^>]*path="Download\/"/.test(paths) && !/<(root|external|cache|files)-path/.test(paths), 'FileProvider shares only the update folder');
+ok(/androidx\.core:core:/.test(rd('android/app/build.gradle')), 'androidx.core dependency (FileProvider)');
 ok(/android:allowBackup="false"/.test(man) && /android:usesCleartextTraffic="false"/.test(man), 'backup/cleartext off');
 ok(/android:exported="true"/.test(man) && /android\.intent\.action\.VIEW/.test(man) && /android\.intent\.action\.SEND/.test(man), 'VIEW + SEND filters');
 const manMimes = new Set([...man.matchAll(/android:mimeType="([^"]+)"/g)].map((m) => m[1]));
@@ -71,7 +75,7 @@ ok(bridgeCalls.length >= 9, 'shim bridge calls found: ' + bridgeCalls);
 for (const c of bridgeCalls) ok(new RegExp('@JavascriptInterface\\s+public\\s+\\w+\\s+' + c + '\\(').test(java), 'Java Bridge has no @JavascriptInterface method ' + c);
 const exposed = [...java.matchAll(/@JavascriptInterface\s+public\s+\w+\s+(\w+)\(/g)].map((m) => m[1]);
 ok(exposed.every((e) => bridgeCalls.includes(e)), 'Java exposes methods the page never uses (extra attack surface): ' + exposed.filter((e) => !bridgeCalls.includes(e)));
-for (const cb of ['__dvPicked', '__dvOpen', '__dvUpdate', '__dvBack']) {
+for (const cb of ['__dvPicked', '__dvOpen', '__dvUpdate', '__dvUpdateProgress', '__dvBack']) {
   ok(new RegExp('window\\.' + cb + '\\s*=').test(shim), 'shim must define ' + cb);
   ok(java.includes(cb), 'Java must use ' + cb);
 }
@@ -119,5 +123,22 @@ if (fs.existsSync(path.join(root, '.gitignore')) && !/\*\.keystore/.test(rd('.gi
 // index.html loads the shim before the app
 const idx = rd('src/renderer/index.html');
 ok(idx.indexOf('js/platform-android.js') > 0 && idx.indexOf('js/platform-android.js') < idx.indexOf('js/app.js'), 'shim loads before app.js');
+
+
+// ---- update through DownloadManager
+ok(/DownloadManager\.Request/.test(java) && /setDestinationInExternalFilesDir/.test(java), 'update APK is downloaded with DownloadManager into the app folder');
+ok(/url\.equals\(UPDATE_BASE \+ "v" \+ version \+ "\/DocuView-Android-" \+ version \+ "\.apk"\)/.test(java) && /UPDATE_BASE = "https:\/\/github\.com\/Tombytee\/DocuView\/releases\/download\/"/.test(java), 'only the exact release URL of this repo can be downloaded');
+ok(/validVersion\(version\)/.test(java) && /\[0-9\]\{1,3\}/.test(java), 'version argument is validated');
+ok(/getPackageArchiveInfo/.test(java) && /getPackageName\(\)\.equals\(pi\.packageName\)/.test(java), 'downloaded file must be an APK of this app');
+ok(/canRequestPackageInstalls/.test(java) && /ACTION_MANAGE_UNKNOWN_APP_SOURCES/.test(java), 'asks for "install unknown apps" when needed');
+ok(/FileProvider\.getUriForFile/.test(java) && /FLAG_GRANT_READ_URI_PERMISSION/.test(java), 'installer gets a content URI, not a file path');
+const ui = rd('src/renderer/index.html'), app = rd('src/renderer/js/app.js'), css = rd('src/renderer/css/styles.css');
+for (const id of ['update-dialog', 'upd-notes', 'upd-bar', 'b-upd-go', 'b-upd-later']) ok(ui.includes('id="' + id + '"'), 'update dialog element #' + id);
+ok(/download: async function/.test(shim) && /cancel: async function/.test(shim) && /B\.downloadUpdate\(u, v\)/.test(shim), 'shim download/cancel');
+ok(/setTimeout\(function \(\) \{[\s\S]{0,260}checkNow\(true\);\s*\}, 2500\)/.test(shim), 'update check right after the app opens');
+ok(/dv-update-available/.test(app) && /openUpdateDialog/.test(app), 'update dialog opens when a version is found');
+// ---- header that hides while reading
+ok(/html\.android\.tb-hidden\[data-view="doc"\] #topbar \{ margin-top: calc\(-1px \* var\(--tb-h/.test(css), 'header hides by sliding up');
+ok(/setBar\(true\)/.test(app) && /setBar\(false\)/.test(app) && /acc > 14/.test(app) && /dv-view-change/.test(app), 'scroll logic for the hiding header');
 
 console.log('ANDROID TESTS PASSED (' + n + ' checks)');

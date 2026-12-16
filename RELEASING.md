@@ -60,5 +60,6 @@ daalne ke baad **Actions -> Build and release -> Re-run failed jobs** dabao, APK
 
 * Alias hamesha `docuview`. Package name `com.subham.docuview` kabhi mat badalna.
 * versionCode = major*10000 + minor*100 + patch (1.8.0 -> 10800). Version hamesha badhta rahe.
+* Android update: app khulte hi GitHub ka latest release check karta hai, dialog dikhata hai, APK DownloadManager se download hota hai, user system screen par install confirm karta hai. Naye release ka APK naam hamesha `DocuView-Android-X.Y.Z.apk` aur tag `vX.Y.Z` hona chahiye, warna update download nahi hoga.
 * Phone par pehli install: browser/Files app ko "Install unknown apps" allow karna padta hai; Play Protect warning aa sakti hai.
 * Android par `.doc` (purani binary Word) nahi khulti (desktop par khulti hai). Baaki 53 types khulte hain.
