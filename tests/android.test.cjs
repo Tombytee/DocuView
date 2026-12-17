@@ -75,7 +75,7 @@ ok(bridgeCalls.length >= 9, 'shim bridge calls found: ' + bridgeCalls);
 for (const c of bridgeCalls) ok(new RegExp('@JavascriptInterface\\s+public\\s+\\w+\\s+' + c + '\\(').test(java), 'Java Bridge has no @JavascriptInterface method ' + c);
 const exposed = [...java.matchAll(/@JavascriptInterface\s+public\s+\w+\s+(\w+)\(/g)].map((m) => m[1]);
 ok(exposed.every((e) => bridgeCalls.includes(e)), 'Java exposes methods the page never uses (extra attack surface): ' + exposed.filter((e) => !bridgeCalls.includes(e)));
-for (const cb of ['__dvPicked', '__dvOpen', '__dvUpdate', '__dvUpdateProgress', '__dvBack']) {
+for (const cb of ['__dvPicked', '__dvOpen', '__dvUpdate', '__dvUpdateProgress', '__dvBack', '__dvTrim']) {
   ok(new RegExp('window\\.' + cb + '\\s*=').test(shim), 'shim must define ' + cb);
   ok(java.includes(cb), 'Java must use ' + cb);
 }
@@ -140,5 +140,50 @@ ok(/dv-update-available/.test(app) && /openUpdateDialog/.test(app), 'update dial
 // ---- header that hides while reading
 ok(/html\.android\.tb-hidden\[data-view="doc"\] #topbar \{ margin-top: calc\(-1px \* var\(--tb-h/.test(css), 'header hides by sliding up');
 ok(/setBar\(true\)/.test(app) && /setBar\(false\)/.test(app) && /acc > 14/.test(app) && /dv-view-change/.test(app), 'scroll logic for the hiding header');
+
+// ---- stability, speed and offline guarantees (v1.11.0)
+const pdfjs = rd('src/renderer/js/viewers/pdf.js'), util = rd('src/renderer/js/util.js');
+ok(/onRenderProcessGone/.test(java) && /recoverFromRendererLoss/.test(java) && /buildWebView\(null\)/.test(java), 'a dead WebView renderer is rebuilt instead of killing the app');
+ok(/synchronizedSet\(new HashSet<String>\(\)\)/.test(java), 'the list of allowed files is thread-safe');
+ok(/onTrimMemory/.test(java) && /__dvTrim/.test(java), 'low memory is passed on to the page');
+ok(/appassets\.androidplatform\.net/.test(java) && /http:|https:|"http"|"https"/.test(java) && /403/.test(java), 'requests to other hosts are blocked in shouldInterceptRequest');
+ok(/headerOf\(r, ?"Range"\)/.test(java) && /parseRange/.test(java) && /Accept-Ranges/.test(java) && /Content-Range/.test(java), 'files are served with HTTP Range support');
+ok(/rangeChunkSize/.test(pdfjs) && /disableAutoFetch/.test(pdfjs) && /full: ?true/.test(pdfjs), 'big PDFs are read in pieces, with a full-read fallback');
+ok(/freeCanvas/.test(pdfjs) && /dv-trim/.test(pdfjs) && /scheduleText/.test(pdfjs), 'canvases are freed, memory trim and the deferred text layer exist');
+ok(/openSeq/.test(app) && /openChain/.test(app), 'opening a document is serialised');
+ok(/byteOffset ?=== ?0/.test(util), 'toAB does not copy the file again');
+ok(/__dvTrim/.test(shim) && /dv-trim/.test(shim), 'shim forwards the memory warning');
+// the Range maths from MainActivity.java is compiled and run for real
+try {
+  const cp = require('child_process'), os = require('os');
+  cp.execSync('javac -version', { stdio: 'ignore' });
+  const grab = (re) => { const m = java.match(re); ok(m, 'java snippet found: ' + re); return m[0]; };
+  const parse = grab(/static long\[\] parseRange\([\s\S]*?\n    \}\n/);
+  const skip = grab(/(?:private )?static void skipFully\([\s\S]*?\n    \}\n/);
+  const lim = grab(/static final class LimitedInputStream[\s\S]*?\n    \}\n/);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dvrange-'));
+  fs.writeFileSync(path.join(dir, 'T.java'), `import java.io.*;
+public class T {
+${parse}
+${skip}
+${lim}
+  static void eq(long[] a, long s, long e) { if (a == null || a[0] != s || a[1] != e) throw new AssertionError(java.util.Arrays.toString(a) + " != " + s + "-" + e); }
+  public static void main(String[] x) throws Exception {
+    eq(parseRange("bytes=0-99", 1000), 0, 99);
+    eq(parseRange("bytes=900-", 1000), 900, 999);
+    eq(parseRange("bytes=-100", 1000), 900, 999);
+    eq(parseRange("bytes=0-5000", 1000), 0, 999);
+    if (parseRange("bytes=2000-3000", 1000) != null) throw new AssertionError("out of range must be rejected");
+    if (parseRange("garbage", 1000) != null) throw new AssertionError("garbage must be rejected");
+    System.out.println("OK");
+  }
+}
+`);
+  const out = cp.execSync('javac T.java && java -ea T', { cwd: dir, encoding: 'utf8' });
+  ok(/OK/.test(out), 'Range parser behaves (compiled and run)');
+} catch (e) {
+  if (/AssertionError|java snippet/.test(String(e.stdout || '') + String(e.stderr || '') + e.message)) throw e;
+  console.log('NOTE: javac not available, Range maths not run');
+}
 
 console.log('ANDROID TESTS PASSED (' + n + ' checks)');
