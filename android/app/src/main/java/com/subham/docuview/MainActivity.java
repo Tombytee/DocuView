@@ -2,6 +2,7 @@ package com.subham.docuview;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.annotation.TargetApi;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -11,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.content.pm.PackageInfo;
+import android.content.res.AssetFileDescriptor;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -28,6 +30,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.MimeTypeMap;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -46,6 +49,7 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -85,12 +89,13 @@ public class MainActivity extends Activity {
     private String pendingOpen = null;      // JSON of a file opened before the page finished loading
     private String initialFile = null;      // file the app was launched with, read once by the page
     private boolean initialConsumed = false;
-    private final Set<String> allowed = new HashSet<>(); // content URIs the user handed us in this session
+    private final Set<String> allowed = Collections.synchronizedSet(new HashSet<String>()); // content URIs the user handed us in this session
     private boolean dark = false;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private long dlId = -1;                 // DownloadManager id of the update being downloaded
     private String dlVersion = "";
     private boolean polling = false;
+    private boolean recovered = false;     // the WebView process died (usually: out of memory) and was rebuilt
     private String pendingInstall = null;   // version to install as soon as the user allows "install unknown apps"
 
     @Override
@@ -103,6 +108,11 @@ public class MainActivity extends Activity {
         dlVersion = sp.getString("dlVer", "");
         cleanOldUpdates();
 
+        buildWebView(b);
+    }
+
+    /** Creates the WebView and loads the page. Also used to start over after the WebView process died. */
+    private void buildWebView(Bundle b) {
         web = new WebView(this);
         web.setBackgroundColor(dark ? Color.parseColor("#202124") : Color.parseColor("#f8f9fc"));
         setContentView(web);
@@ -120,6 +130,9 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setGeolocationEnabled(false);
+        // Viewing is fully offline: no Safe Browsing look-ups, and the page can reach nothing but the app's own files.
+        if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(false);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .setDomain(HOST)
@@ -130,8 +143,24 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (HOST.equals(u.getHost()) && "/__file/".equals(u.getPath())) return serveFile(u.getQueryParameter("u"));
+                if (HOST.equals(u.getHost()) && "/__file/".equals(u.getPath())) return serveFile(u.getQueryParameter("u"), headerOf(r, "Range"));
+                String sch = u.getScheme() == null ? "" : u.getScheme();
+                if (!HOST.equals(u.getHost()) && (sch.equals("http") || sch.equals("https") || sch.equals("ftp") || sch.equals("ws") || sch.equals("wss"))) {
+                    // Documents are shown completely offline. Nothing inside a page (images, fonts, scripts of a document) may use the network.
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Cache-Control", "no-store");
+                    return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked", h, new java.io.ByteArrayInputStream(new byte[0]));
+                }
                 return loader.shouldInterceptRequest(u);
+            }
+
+            /** The page process died (most often: not enough memory for a huge document). Rebuild instead of crashing the app. */
+            @Override
+            @TargetApi(26)
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                if (v != web) return true;          // an old, already replaced view
+                recoverFromRendererLoss();
+                return true;
             }
 
             @Override
@@ -149,6 +178,8 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "DocuViewAndroid");
+        // While the app is on screen the page process is kept alive; in the background it is the first thing Android may stop.
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
 
         handleIntent(getIntent());
         // restoring after Android killed the app in the background; if there is nothing to restore, start normally
@@ -248,17 +279,106 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    /** Streams a file the user picked to the page's fetch(). Anything the user did not hand us is refused. */
-    private WebResourceResponse serveFile(String uri) {
+    private static String headerOf(WebResourceRequest r, String name) {
+        try {
+            Map<String, String> h = r.getRequestHeaders();
+            if (h == null) return null;
+            for (Map.Entry<String, String> e : h.entrySet()) if (name.equalsIgnoreCase(e.getKey())) return e.getValue();
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private static WebResourceResponse empty(int code, String reason) {
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
-        if (!mayRead(uri)) return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new java.io.ByteArrayInputStream(new byte[0]));
+        return new WebResourceResponse("text/plain", "utf-8", code, reason, h, new java.io.ByteArrayInputStream(new byte[0]));
+    }
+
+    /** "bytes=START-END", "bytes=START-" or "bytes=-N" -> {start, end} inside a file of {@code total} bytes; null = serve everything. */
+    static long[] parseRange(String range, long total) {
         try {
-            InputStream in = getContentResolver().openInputStream(Uri.parse(uri));
-            if (in == null) throw new IOException("null stream");
+            if (range == null || total <= 0 || !range.startsWith("bytes=") || range.indexOf(',') >= 0) return null;
+            String spec = range.substring(6).trim();
+            int dash = spec.indexOf('-');
+            if (dash < 0) return null;
+            String a = spec.substring(0, dash).trim(), b = spec.substring(dash + 1).trim();
+            long start, end;
+            if (a.isEmpty()) {                       // last N bytes
+                long n = Long.parseLong(b);
+                if (n <= 0) return null;
+                start = Math.max(0, total - n); end = total - 1;
+            } else {
+                start = Long.parseLong(a);
+                end = b.isEmpty() ? total - 1 : Math.min(Long.parseLong(b), total - 1);
+            }
+            if (start < 0 || start >= total || end < start) return null;
+            return new long[]{start, end};
+        } catch (NumberFormatException e) { return null; }
+    }
+
+    /** Reads at most {@code limit} bytes of the wrapped stream, then reports the end. */
+    private static final class LimitedInputStream extends FilterInputStream {
+        private long left;
+        LimitedInputStream(InputStream in, long limit) { super(in); left = limit; }
+        @Override public int read() throws IOException {
+            if (left <= 0) return -1;
+            int c = super.read();
+            if (c >= 0) left--;
+            return c;
+        }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (left <= 0) return -1;
+            int n = super.read(b, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+        @Override public long skip(long n) throws IOException {
+            long k = super.skip(Math.min(n, left));
+            if (k > 0) left -= k;
+            return k;
+        }
+        @Override public int available() throws IOException { return (int) Math.min(super.available(), left); }
+        @Override public boolean markSupported() { return false; }
+    }
+
+    private static void skipFully(InputStream in, long n) throws IOException {
+        while (n > 0) {
+            long k = in.skip(n);
+            if (k <= 0) {
+                if (in.read() < 0) throw new IOException("end of file while skipping");
+                k = 1;
+            }
+            n -= k;
+        }
+    }
+
+    /**
+     * Streams a file the user picked to the page's fetch(). Anything the user did not hand us is refused.
+     * It understands HTTP Range, so big PDFs can be read piece by piece instead of being loaded whole into memory.
+     */
+    private WebResourceResponse serveFile(String uri, String range) {
+        if (!mayRead(uri)) return empty(404, "Not Found");
+        AssetFileDescriptor afd = null;
+        try {
+            afd = getContentResolver().openAssetFileDescriptor(Uri.parse(uri), "r");
+            if (afd == null) throw new IOException("no descriptor");
+            long total = afd.getLength();                     // -1 when the provider does not know it
+            InputStream in = afd.createInputStream();          // closing it closes the descriptor
+            Map<String, String> h = new HashMap<>();
+            h.put("Cache-Control", "no-store");
+            h.put("Accept-Ranges", total > 0 ? "bytes" : "none");
+            long[] r = parseRange(range, total);
+            if (r != null) {
+                try { skipFully(in, r[0]); } catch (IOException e) { in.close(); return empty(416, "Range Not Satisfiable"); }
+                h.put("Content-Range", "bytes " + r[0] + "-" + r[1] + "/" + total);
+                h.put("Content-Length", String.valueOf(r[1] - r[0] + 1));
+                return new WebResourceResponse("application/octet-stream", null, 206, "Partial Content", h, new LimitedInputStream(in, r[1] - r[0] + 1));
+            }
+            if (total > 0) h.put("Content-Length", String.valueOf(total));
             return new WebResourceResponse("application/octet-stream", null, 200, "OK", h, in);
         } catch (Exception e) {
-            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new java.io.ByteArrayInputStream(new byte[0]));
+            try { if (afd != null) afd.close(); } catch (IOException ignored) { }
+            return empty(404, "Not Found");
         }
     }
 
@@ -462,6 +582,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ stability
+
+    /** The WebView process is gone. Throw the dead view away and start a fresh page; the page tells the user what happened. */
+    private void recoverFromRendererLoss() {
+        recovered = true;
+        pageReady = false;
+        initialConsumed = false;
+        pendingOpen = null;
+        initialFile = null;
+        if (web != null) {
+            try { web.removeJavascriptInterface("DocuViewAndroid"); } catch (Exception ignored) { }
+            if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
+            try { web.destroy(); } catch (Exception ignored) { }
+            web = null;
+        }
+        buildWebView(null);
+    }
+
+    /** Android asks apps to give memory back: the page frees pictures of pages that are not on screen. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (web != null && level >= TRIM_MEMORY_RUNNING_LOW) deliver("__dvTrim", String.valueOf(level));
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        if (web != null) deliver("__dvTrim", "80");
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -536,6 +687,7 @@ public class MainActivity extends Activity {
                 o.put("os", "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
                 o.put("abi", Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "");
                 o.put("lowEnd", isLowEnd());
+                o.put("recovered", recovered);
                 return o.toString();
             } catch (JSONException e) { return "{}"; }
         }
@@ -567,6 +719,7 @@ public class MainActivity extends Activity {
         public void ready() {
             runOnUiThread(new Runnable() { @Override public void run() {
                 pageReady = true;
+                recovered = false;
                 if (pendingOpen != null) { String j = pendingOpen; pendingOpen = null; deliver("__dvOpen", j); }
             }});
         }
