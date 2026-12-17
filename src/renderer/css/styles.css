@@ -486,3 +486,7 @@ html.android #topbar { transition: margin-top .26s cubic-bezier(.2, 0, 0, 1), bo
 html.android.tb-hidden[data-view="doc"] #topbar { margin-top: calc(-1px * var(--tb-h, 0)); box-shadow: none; }
 html.android[data-view="doc"] #topbar { position: relative; }
 html.android body.reduce-motion #topbar { transition: none; }
+
+/* ============ Android: pages that are far off screen are not laid out or painted (long Word / PowerPoint files) ============ */
+html.android .docx-wrapper > section.docx { content-visibility: auto; contain-intrinsic-size: auto 1123px; }
+html.android .pptx-preview-slide-wrapper { content-visibility: auto; contain-intrinsic-size: auto 540px; }

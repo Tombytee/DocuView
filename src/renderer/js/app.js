@@ -222,7 +222,18 @@ async function openPath(p) {
   }
 }
 
-async function openFile(file) {
+// Only one document is opened at a time, and only the newest request counts. Before this, tapping a second file (or
+// pressing Back) while the first was still loading let both write into the same screen, which showed broken pages.
+let openSeq = 0;
+let openChain = Promise.resolve();
+function openFile(file) {
+  const token = ++openSeq;
+  openChain = openChain.then(() => openFileNow(file, token)).catch((e) => console.error(e));
+  return openChain;
+}
+
+async function openFileNow(file, token) {
+  if (token !== openSeq) return;           // a newer request replaced this one before it started
   destroyCurrent();
   state.file = file;
   $('#loader').hidden = false;
@@ -252,6 +263,11 @@ async function openFile(file) {
     if (['docm', 'xlsm', 'pptm'].includes(file.ext)) ctx.notice('This file can contain macros. DocuView only displays it and never runs them.');
     if (kind === 'text' && !EXT_KIND[file.ext]) ctx.notice(`Unknown file type “.${file.ext}” — shown as plain text.`);
     const ctrl = await mod.render(file, viewer, ctx);
+    if (token !== openSeq) {                // replaced or closed while it was loading: throw the result away
+      try { ctrl.destroy(); } catch { /* ignore */ }
+      viewer.replaceChildren();
+      return;
+    }
     state.ctrl = ctrl;
     api.setDocOpen(true);
     configureToolbar();
@@ -262,7 +278,9 @@ async function openFile(file) {
     await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
     settings.opens = (settings.opens || 0) + 1; saveSettings();
     viewer.focus({ preventScroll: true });
+    if (api.platform === 'android') file.data = null;   // everything it needed is parsed; do not keep a second copy of a big file
   } catch (err) {
+    if (token !== openSeq) { viewer.replaceChildren(); return; }
     if (err && err.userFacing) console.info(err.message); else console.error(err);
     state.ctrl = null;
     api.setDocOpen(false);
@@ -280,6 +298,8 @@ async function chooseFile() {
 }
 
 function closeDoc() {
+  openSeq++;                      // a document that is still loading must not appear after this
+  $('#loader').hidden = true;
   destroyCurrent();
   state.file = null;
   document.title = 'DocuView';
@@ -634,6 +654,7 @@ if (api.platform === 'android') {
   $('#shortcut-list').hidden = true; if ($('#shortcut-list').previousElementSibling) $('#shortcut-list').previousElementSibling.hidden = true;
   $('#b-donate-upi').hidden = false;
   $('#b-donate-upi').addEventListener('click', () => api.openExternal(`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Subham Kumar Prusty')}&cu=INR&tn=DocuView`));
+  if (api.recovered) setTimeout(() => toast('DocuView ran out of memory and restarted. Try a smaller zoom or a lighter file.', 9000), 600);
   // ---- update dialog (check on start, same dialog when you press "Check for updates")
   const upd = $('#update-dialog');
   const cleanNotes = (raw) => {

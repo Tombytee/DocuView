@@ -3,26 +3,45 @@ import { UserError, el, loadLib, availSize } from '../util.js';
 const BASE = (p) => new URL(p, location.href).href;
 
 const CSS_PER_PT = 96 / 72;
+const android = () => !!(window.api && window.api.platform === 'android');
+
+// A canvas keeps its pixels until the garbage collector gets to it. Setting its size to 0 hands the memory back at once.
+function freeCanvas(c) { if (c) { c.width = 0; c.height = 0; } }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const idle = () => new Promise((r) => (window.requestIdleCallback ? window.requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)));
 
 export async function render(file, viewer, ctx) {
   await loadLib('pdf');
   const pdfjs = window.pdfjsLib;
   pdfjs.GlobalWorkerOptions.workerSrc = BASE('vendor/pdf.worker.min.js');
   let cancelled = false;
-  const task = pdfjs.getDocument({
-    data: file.data,
-    cMapUrl: BASE('vendor/cmaps/'),
-    cMapPacked: true,
-    standardFontDataUrl: BASE('vendor/standard_fonts/'),
-    isEvalSupported: false,
-  });
-  task.onPassword = async (update, reason) => {
-    const pw = await ctx.askPassword(reason === 2 ? 'Incorrect password. Try again.' : null);
-    if (pw == null) { cancelled = true; task.destroy(); } else update(pw);
+  const open = async (params) => {
+    const task = pdfjs.getDocument({
+      ...params,
+      cMapUrl: BASE('vendor/cmaps/'),
+      cMapPacked: true,
+      standardFontDataUrl: BASE('vendor/standard_fonts/'),
+      isEvalSupported: false,
+    });
+    task.onPassword = async (update, reason) => {
+      const pw = await ctx.askPassword(reason === 2 ? 'Incorrect password. Try again.' : null);
+      if (pw == null) { cancelled = true; task.destroy(); } else update(pw);
+    };
+    return { task, pdf: await task.promise };
   };
   let pdf;
   try {
-    pdf = await task.promise;
+    try {
+      // Big PDFs on Android arrive as a URL that is read piece by piece (never loaded whole into memory).
+      pdf = (await open(file.url
+        ? { url: file.url, rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false }
+        : { data: file.data })).pdf;
+    } catch (e) {
+      if (!file.url || cancelled || (e && e.name === 'PasswordException')) throw e;
+      console.warn('Streaming the PDF failed, reading the whole file instead', e);
+      const full = await window.api.readFile(file.path, { full: true });
+      pdf = (await open({ data: full.data })).pdf;
+    }
   } catch (e) {
     if (cancelled) throw new UserError('Password entry was cancelled.', 'Protected document');
     if (e && e.name === 'InvalidPDFException') throw new UserError('This file is not a valid PDF or it is damaged.');
@@ -63,6 +82,7 @@ export async function render(file, viewer, ctx) {
   function release(e) {
     e.gen++;
     if (e.task) { try { e.task.cancel(); } catch { /* ignore */ } e.task = null; }
+    e.div.querySelectorAll('canvas').forEach(freeCanvas);
     e.div.replaceChildren();
     e.rendered = false;
     e.rendering = false;
@@ -86,7 +106,7 @@ export async function render(file, viewer, ctx) {
       let out = Math.min(window.devicePixelRatio || 1, window.api.lowEnd ? 1.25 : 2);
       // A page zoomed far in can be tens of megapixels; phones (and old PCs) run out of memory long before that.
       // Above the cap the page is drawn at a lower resolution than the screen, which is blurry but never crashes.
-      const maxPx = window.api.lowEnd ? 8e6 : 16e6;
+      const maxPx = android() ? (window.api.lowEnd ? 3.5e6 : 7e6) : (window.api.lowEnd ? 8e6 : 16e6);
       if (vp.width * vp.height * out * out > maxPx) out = Math.sqrt(maxPx / (vp.width * vp.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(vp.width * out);
@@ -101,21 +121,12 @@ export async function render(file, viewer, ctx) {
       });
       e.task = rt;
       await rt.promise;
-      if (gen !== e.gen) return;
+      if (gen !== e.gen) { freeCanvas(canvas); return; }
+      const old = e.div.querySelector('canvas');
       e.div.replaceChildren(canvas);
-      const tc = await page.getTextContent();
-      if (gen !== e.gen) return;
-      const tdiv = el('div', 'textLayer');
-      tdiv.style.setProperty('--scale-factor', vp.scale);
-      e.div.append(tdiv);
-      const textDivs = [];
-      const strs = [];
-      await pdfjs.renderTextLayer({ textContentSource: tc, container: tdiv, viewport: vp, textDivs, textContentItemsStr: strs }).promise;
-      if (gen !== e.gen) return;
-      e.textDivs = textDivs;
-      e.strs = strs;
+      freeCanvas(old);                   // the stretched picture of the previous zoom level
       e.rendered = true;
-      applyHighlights(e);
+      scheduleText(e, page, vp, gen);    // text (for selecting and searching) comes right after, never in the way of drawing
     } catch (err) {
       if (err && err.name === 'RenderingCancelledException') return;
       console.warn('Page render failed', e.num, err);
@@ -123,10 +134,53 @@ export async function render(file, viewer, ctx) {
       if (gen === e.gen) e.rendering = false;
     }
   }
+  // Text layers are built one at a time when the page is idle.
+  const textQ = [];
+  let textRunning = false;
+  function scheduleText(e, page, vp, gen) {
+    textQ.push({ e, page, vp, gen });
+    if (!textRunning) runText();
+  }
+  async function runText() {
+    textRunning = true;
+    while (textQ.length) {
+      const j = textQ.shift();
+      if (j.gen !== j.e.gen) continue;
+      await idle();
+      if (j.gen !== j.e.gen || destroyed) continue;
+      try {
+        const tc = await j.page.getTextContent();
+        if (j.gen !== j.e.gen) continue;
+        const tdiv = el('div', 'textLayer');
+        tdiv.style.setProperty('--scale-factor', j.vp.scale);
+        j.e.div.append(tdiv);
+        const textDivs = [];
+        const strs = [];
+        await pdfjs.renderTextLayer({ textContentSource: tc, container: tdiv, viewport: j.vp, textDivs, textContentItemsStr: strs }).promise;
+        if (j.gen !== j.e.gen) { tdiv.remove(); continue; }
+        j.e.textDivs = textDivs;
+        j.e.strs = strs;
+        applyHighlights(j.e);
+      } catch (err) {
+        if (!(err && err.name === 'RenderingCancelledException')) console.warn('Text layer failed', j.e.num, err);
+      }
+    }
+    textRunning = false;
+  }
+  // While the page is flying past (a fast fling) nothing is drawn; pages are drawn when the scrolling slows down.
+  let lastT = 0, lastY = 0, speed = 0, destroyed = false;
+  const track = () => {
+    const now = performance.now(), dt = now - lastT;
+    if (dt > 0) speed = Math.abs(viewer.scrollTop - lastY) / dt;
+    lastY = viewer.scrollTop; lastT = now;
+  };
+  viewer.addEventListener('scroll', track, { passive: true });
   async function pump() {
     if (pumping) return;
     pumping = true;
     while (queue.length) {
+      for (let waited = 0; speed > 1.6 && performance.now() - lastT < 140 && waited < 700; waited += 60) await sleep(60);
+      if (destroyed) break;
       const cur = state.page;
       queue.sort((a, b) => Math.abs(a.num - cur) - Math.abs(b.num - cur));
       const e = queue.shift();
@@ -145,7 +199,7 @@ export async function render(file, viewer, ctx) {
       }
       pump();
     },
-    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : window.api.platform === 'android' ? '900px 0px' : '1400px 0px' }
+    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : android() ? '900px 0px' : '1400px 0px' }
   );
   entries.forEach((e) => io.observe(e.div));
 
@@ -196,6 +250,14 @@ export async function render(file, viewer, ctx) {
     viewer.scrollLeft = Math.max(0, cx * viewer.scrollWidth - viewer.clientWidth / 2);
     pump();
   }
+
+  // Android wants memory back: drop every picture that is not on screen, and the caches.
+  function onTrim() {
+    for (const e of entries) if (!e.visible && (e.rendered || e.rendering)) release(e);
+    strCache.clear();
+    try { Promise.resolve(pdf.cleanup()).catch(() => {}); } catch { /* ignore */ }
+  }
+  window.addEventListener('dv-trim', onTrim);
 
   // ---------- search ----------
   let query = '';
@@ -274,8 +336,12 @@ export async function render(file, viewer, ctx) {
     search,
     clearSearch() { query = ''; matches = []; cur = -1; clearHighlights(); },
     destroy() {
+      destroyed = true;
       io.disconnect();
+      window.removeEventListener('dv-trim', onTrim);
       viewer.removeEventListener('scroll', onScroll);
+      viewer.removeEventListener('scroll', track);
+      entries.forEach((e) => e.div.querySelectorAll('canvas').forEach(freeCanvas));
       entries.forEach((e) => { if (e.task) { try { e.task.cancel(); } catch { /* ignore */ } } });
       try { pdf.destroy(); } catch { /* ignore */ }
     },

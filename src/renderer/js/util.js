@@ -49,6 +49,8 @@ export function el(tag, cls = '', html) {
 }
 
 export function toAB(bytes) {
+  // No copy when the bytes already are a whole buffer: a copy of a big document doubles the memory it needs.
+  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) return bytes.buffer;
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 }
 

@@ -1,9 +1,12 @@
 import { el, esc, decodeText, domController } from '../util.js';
 import { highlight, LANG_OF } from '../lib/highlight.js';
 
-const BIG = 1500000;
-const LINES = 4000;
-const COLOUR_MAX = 400000; // above this size plain text keeps scrolling smooth
+// Phones lay out and colour text far more slowly than a PC, so long text is split into chunks sooner there.
+const PHONE = !!(window.api && window.api.platform === 'android');
+const BIG = PHONE ? 250000 : 1500000;
+const LINES = PHONE ? 1500 : 4000;
+const COLOUR_MAX = PHONE ? 120000 : 400000; // above this size plain text keeps scrolling smooth
+const PRETTY_MAX = PHONE ? 400000 : 1500000;
 
 function highlightXml(text) {
   return esc(text).replace(
@@ -30,8 +33,8 @@ function prettyXml(src) {
 
 export async function render(file, viewer, ctx) {
   let text = decodeText(file.data);
-  if (file.ext === 'xml' && text.length < 1500000) text = prettyXml(text);
-  if (file.ext === 'json' && text.length < 1500000 && !/\n/.test(text.trim().slice(0, 2000))) {
+  if (file.ext === 'xml' && text.length < PRETTY_MAX) text = prettyXml(text);
+  if (file.ext === 'json' && text.length < PRETTY_MAX && !/\n/.test(text.trim().slice(0, 2000))) {
     try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* not valid JSON: show as it is */ }
   }
   const lang = LANG_OF[file.ext];

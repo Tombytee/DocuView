@@ -98,6 +98,9 @@
     checkNow(true);
   }, 2500);
 
+  // Android asks for memory back (or the page process was rebuilt): viewers free what is not on screen.
+  window.__dvTrim = function (level) { try { window.dispatchEvent(new CustomEvent('dv-trim', { detail: { level: Number(level) || 0 } })); } catch (e) { /* ignore */ } };
+
   // ---- hardware back button / back gesture: the app decides what "back" means
   window.__dvBack = function () { return !!(window.__dvHandleBack && window.__dvHandleBack()); };
 
@@ -114,6 +117,7 @@
   window.api = {
     platform: 'android',
     lowEnd: !!info.lowEnd,
+    recovered: !!info.recovered,
     appVersion: info.version || '',
     maxMb: MAX_MB,
     update: {
@@ -150,15 +154,24 @@
     openDialog: function () {
       return new Promise(function (resolve) { pickResolve = resolve; B.pick(); });
     },
-    readFile: async function (uri) {
+    // opts.full = read the whole file now. Big PDFs are NOT read into memory: pdf.js streams them piece by piece from
+    // the native side (HTTP Range), which opens them faster and keeps memory low. If that ever fails the page asks again with full.
+    readFile: async function (uri, opts) {
       var m = files.get(uri);
       if (!m) { m = parse(B.meta(uri)); if (!m) throw new Error('NOT_FOUND'); files.set(uri, m); }
+      var name = m.name || 'document';
+      var ext = extOf(name, m.ext);
+      var url = '/__file/?u=' + encodeURIComponent(uri);
+      var streamable = ext === 'pdf' && m.size > 6 * 1048576 && !(opts && opts.full);
+      if (streamable) {
+        if (m.size > (info.lowEnd ? 300 : 600) * 1048576) throw new Error('TOO_LARGE');
+        return { path: uri, name: name, ext: ext, size: m.size, data: new Uint8Array(0), url: url };
+      }
       if (m.size > MAX_MB * 1048576) throw new Error('TOO_LARGE');
       var res;
-      try { res = await fetch('/__file/?u=' + encodeURIComponent(uri), { cache: 'no-store' }); } catch (e) { throw new Error('NOT_FOUND'); }
+      try { res = await fetch(url, { cache: 'no-store' }); } catch (e) { throw new Error('NOT_FOUND'); }
       if (!res.ok) throw new Error('NOT_FOUND');
       var data = new Uint8Array(await res.arrayBuffer());
-      var name = m.name || 'document';
       return { path: uri, name: name, ext: extOf(name, m.ext), size: data.length, data: data };
     },
     readDocText: function () { return Promise.reject(new Error('DOC_NOT_ON_ANDROID')); },
