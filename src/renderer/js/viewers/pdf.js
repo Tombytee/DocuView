@@ -51,7 +51,8 @@ export async function render(file, viewer, ctx) {
 
   const N = pdf.numPages;
   ctx.setPages(N);
-  const first = await pdf.getPage(1);
+  let first;
+  try { first = await pdf.getPage(1); } catch (e) { try { pdf.destroy(); } catch { /* ignore */ } throw new UserError('This PDF could not be read. It may be damaged.'); }
   const firstDims = first.getViewport({ scale: 1, rotation: first.rotate });
 
   let zoom = 1;
@@ -160,7 +161,8 @@ export async function render(file, viewer, ctx) {
         if (j.gen !== j.e.gen) { tdiv.remove(); continue; }
         j.e.textDivs = textDivs;
         j.e.strs = strs;
-        applyHighlights(j.e);
+        applyHighlights(j.e, pendingScroll === j.e.num);
+        if (pendingScroll === j.e.num) pendingScroll = 0;
       } catch (err) {
         if (!(err && err.name === 'RenderingCancelledException')) console.warn('Text layer failed', j.e.num, err);
       }
@@ -272,7 +274,8 @@ export async function render(file, viewer, ctx) {
     strCache.set(num, s);
     return s;
   }
-  function applyHighlights(e) {
+  let pendingScroll = 0;   // page that should be centred on the current match once its text is ready
+  function applyHighlights(e, scroll) {
     if (!query || !e.rendered) return;
     const q = query.toLowerCase();
     let k = 0;
@@ -283,7 +286,7 @@ export async function render(file, viewer, ctx) {
       d.classList.toggle('hit', hit);
       const isCur = hit && matches[cur] && matches[cur].page === e.num && matches[cur].k === k;
       d.classList.toggle('cur', !!isCur);
-      if (isCur) d.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (isCur && scroll) d.scrollIntoView({ block: 'center', inline: 'nearest' });
       if (hit) k++;
     });
   }
@@ -309,7 +312,8 @@ export async function render(file, viewer, ctx) {
     if (!matches.length) return { index: 0, total: 0 };
     const m = matches[cur];
     const e = entries[m.page - 1];
-    if (e.rendered) applyHighlights(e);
+    pendingScroll = m.page;
+    if (e.rendered && e.textDivs.length) { applyHighlights(e, true); pendingScroll = 0; }
     else viewer.scrollTop = e.div.offsetTop - 12;
     // re-run highlights on pages that are already drawn so old "current" marks are cleared
     entries.forEach((x) => { if (x.rendered && x !== e) applyHighlights(x); });

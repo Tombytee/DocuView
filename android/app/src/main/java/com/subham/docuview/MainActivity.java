@@ -234,6 +234,10 @@ public class MainActivity extends Activity {
         String json = describe(uri, i.getType());
         if (json == null) return;
         allowed.add(uri.toString());
+        // Keep read access for next time when the sender allows it, so the file stays in Recent after a restart.
+        if ((i.getFlags() & Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION) != 0) {
+            try { makeRoomForPermission(); getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+        }
         if (pageReady && web != null) deliver("__dvOpen", json);
         else if (initialConsumed) pendingOpen = json;   // page already started but is not ready yet
         else initialFile = json;                        // cold start: the page asks for it once

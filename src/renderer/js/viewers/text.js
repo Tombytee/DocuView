@@ -31,16 +31,32 @@ function prettyXml(src) {
   }).join('\n');
 }
 
+const WIDE_LINE = 180;   // characters; about 1400 px in the code font
+function longestLine(t) {
+  let best = 0, at = 0;
+  while (at <= t.length) {
+    let e = t.indexOf('\n', at);
+    if (e < 0) e = t.length;
+    if (e - at > best) best = e - at;
+    if (best > WIDE_LINE) return best;
+    at = e + 1;
+  }
+  return best;
+}
+
 export async function render(file, viewer, ctx) {
   let text = decodeText(file.data);
   if (file.ext === 'xml' && text.length < PRETTY_MAX) text = prettyXml(text);
-  if (file.ext === 'json' && text.length < PRETTY_MAX && !/\n/.test(text.trim().slice(0, 2000))) {
+  // JSON.parse would round numbers above 2^53 and reorder numeric keys, so such files are shown exactly as they are.
+  if (file.ext === 'json' && text.length < PRETTY_MAX && !/\n/.test(text.trim().slice(0, 2000)) && !/\d{16,}|"\d+"\s*:/.test(text)) {
     try { text = JSON.stringify(JSON.parse(text), null, 2); } catch { /* not valid JSON: show as it is */ }
   }
   const lang = LANG_OF[file.ext];
-  const wrap = !['xml', 'log'].includes(file.ext) && !lang;
+  // Code, XML and logs keep their line breaks and are not wrapped, so the paper grows to the longest line.
+  // A line that is too long for that (minified code, one-line logs) is wrapped instead: text must never leave the paper.
+  const wrap = (!['xml', 'log'].includes(file.ext) && !lang) || longestLine(text) > WIDE_LINE;
   const host = el('div', 'doc-host');
-  const paper = el('div', 'paper text-paper');
+  const paper = el('div', wrap ? 'paper text-paper' : 'paper text-paper grow');
   host.append(paper);
   viewer.append(host);
   let io = null;

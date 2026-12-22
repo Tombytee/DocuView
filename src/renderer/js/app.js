@@ -474,10 +474,16 @@ viewer.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // refit on resize
-let rz = 0;
+// (opening the on-screen keyboard only changes the height: that must not re-render the whole document)
+let rz = 0, lastW = window.innerWidth, lastH = window.innerHeight;
 window.addEventListener('resize', () => {
   clearTimeout(rz);
-  rz = setTimeout(() => { if (state.view === 'doc' && state.mode !== 'fixed') fit(state.mode); }, 150);
+  rz = setTimeout(() => {
+    const w = window.innerWidth, h = window.innerHeight;
+    const changed = w !== lastW || (state.mode === 'page' && h !== lastH && !document.activeElement?.closest?.('#findbar'));
+    lastW = w; lastH = h;
+    if (changed && state.view === 'doc' && state.mode !== 'fixed') fit(state.mode);
+  }, 150);
 });
 
 // keyboard
