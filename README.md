@@ -25,7 +25,7 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 ## ✨ Highlights
 
 - **54 file types, one app** — PDF, Word, Excel, PowerPoint (incl. slide shows and templates), OpenDocument, RTF, EPUB, Markdown, HTML, CSV, text/JSON/YAML/XML, source code and images.
-- **Reading tools** — zoom, fit width/page, page navigation, rotate, search, full-screen reading mode, right-click menu.
+- **Reading tools** — zoom, fit width/page, page navigation, rotate, search, full-screen reading mode, right-click menu. Text, code, tables and pictures always stay on the page: long lines wrap or the page widens, and nothing runs out of the paper.
 - **Material 3 design** — clean flat UI with light and dark themes and theme-matched text selection.
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
 - **Private by design** — sandboxed renderer, strict Content-Security-Policy, scripts and external images in documents are blocked.
@@ -61,7 +61,7 @@ Open the [**latest release**](https://github.com/Tombytee/DocuView/releases/late
 2. Android asks you to allow **Install unknown apps** for your browser or Files app, then tap **Install**. Google Play Protect may warn because the app is not from the Play Store: choose **Install anyway**.
 3. Open files with **Browse files**, or tap a document in any app and choose **DocuView**.
 
-The Android app uses the same viewer code as the desktop app with a phone layout: bottom navigation, bottom-sheet dialogs, smooth **pinch to zoom**, **double-tap to zoom**, a page counter while you scroll, text documents that reflow to fit the screen, light haptic feedback, and Back closes the document. It opens every supported type except old binary `.doc` files, which need the desktop app (save them as `.docx`). It checks for a new version every time it opens and shows an update dialog with the release notes; the APK is downloaded with Android's download manager and you confirm the install on the system screen. Updates are never installed silently. While you read, the header slides away and comes back when you scroll back. Files are read on your phone and never uploaded.
+The Android app uses the same viewer code as the desktop app with a phone layout: bottom navigation, bottom-sheet dialogs, smooth **pinch to zoom**, **double-tap to zoom**, a page counter while you scroll, text documents that reflow to fit the screen, light haptic feedback, and Back closes the document. It opens every supported type except old binary `.doc` files, which need the desktop app (save them as `.docx`). It checks for a new version every time it opens and shows an update dialog with the release notes; the APK is downloaded with Android's download manager and you confirm the install on the system screen. Updates are never installed silently. While you read, the header slides away and comes back when you scroll back. Files opened from other apps (Files, WhatsApp, Gmail) stay in Recent. Files are read on your phone and never uploaded.
 
 **Stable and offline.** Viewing never needs the internet: the Android app blocks every request that is not part of the app itself, so a document can't load anything from the web. Only the update check and the update download go online. Big PDFs are read in pieces instead of all at once, pages are drawn only when you slow down, pictures far from the screen are freed, and if Android ever closes the viewer to save memory, DocuView restarts it by itself and tells you.
 

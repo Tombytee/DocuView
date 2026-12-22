@@ -41,3 +41,9 @@ assert(!highlight('constant = interface_x', 'js').includes('tk-w'), 'keywords on
 // speed: 300 KB must colour well under a second
 const big = 'const x = "abc"; // c\n'.repeat(14000); const t0 = Date.now(); highlight(big, 'js'); assert(Date.now() - t0 < 1500, 'highlight too slow: ' + (Date.now() - t0) + 'ms');
 console.log('HIGHLIGHT TESTS PASSED');
+
+// multi-line comments and strings stay one token (the lines after the first used to be coloured as code)
+h = highlight('/* multi\nline */ let b = 1;', 'js'); has(h, 'c', '/* multi\nline */');
+h = highlight("x = '''a\nb'''\ny = 2", 'py'); has(h, 's', "&#39;&#39;&#39;a\nb&#39;&#39;&#39;");
+h = highlight('/* a\nb\nc */ body{}', 'css'); has(h, 'c', '/* a\nb\nc */');
+console.log('MULTILINE TOKENS OK');

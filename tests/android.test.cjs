@@ -186,4 +186,19 @@ ${lim}
   console.log('NOTE: javac not available, Range maths not run');
 }
 
+// ---- text must stay on the paper (v1.11.1)
+const textjs = rd('src/renderer/js/viewers/text.js');
+ok(/longestLine\(text\) > WIDE_LINE/.test(textjs) && /'paper text-paper grow'/.test(textjs), 'very long lines are wrapped, other code makes the paper grow');
+ok(/\.text-paper\.grow \{ width: max-content;/.test(css) && /overflow-wrap: anywhere/.test(css), 'paper grows / long words wrap');
+ok(/\.md-body table, \.rtf-body table, \.odf-body table \{ display: block; max-width: 100%; overflow-x: auto/.test(css), 'wide tables scroll inside the paper');
+ok(/html\.android \.reflow \.text-paper\.grow/.test(css), 'phone reflow never widens the paper');
+
+// ---- review fixes (v1.12.0)
+ok(/FLAG_GRANT_PERSISTABLE_URI_PERMISSION/.test(java) && /takePersistableUriPermission/.test(java.slice(java.indexOf('private void handleIntent'), java.indexOf('private String describe'))), 'files opened from other apps stay readable (Recent works after a restart)');
+ok(/lastW = window\.innerWidth/.test(app) && /w !== lastW/.test(app), 'opening the keyboard does not re-render the document');
+ok(/\\d\{16,\}/.test(textjs), 'JSON with huge numbers is not rewritten');
+ok(!/\.html-frame, \.sheet-host, \.slide-card/.test(css), 'slides are not inverted twice in the dark theme');
+ok(/pendingScroll/.test(pdfjs) && /applyHighlights\(e, scroll\)/.test(pdfjs), 'PDF search only scrolls when searching');
+ok(/Math\.floor\(6000 \/ Math\.max\(1, model\.ncols/.test(rd('src/renderer/js/lib/grid.js')), 'wide sheets are built in small batches');
+
 console.log('ANDROID TESTS PASSED (' + n + ' checks)');
