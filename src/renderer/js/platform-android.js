@@ -16,6 +16,20 @@
 
   document.documentElement.classList.add('android');
 
+  // ---- no zoom of any kind: it must feel like a native app, not a web page.
+  // (The native side also swallows two-finger gestures; this is the second lock, in case a WebView ignores it.)
+  (function lockZoom() {
+    var meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.appendChild(meta); }
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content');
+    var stop = function (e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); };
+    document.addEventListener('touchstart', stop, { passive: false });
+    document.addEventListener('touchmove', stop, { passive: false });
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
+    document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+    document.addEventListener('dblclick', function (e) { e.preventDefault(); });
+  })();
+
   // ---- files: the picker and "Open with" hand us content:// URIs; the native side streams them to fetch()
   var files = new Map();
   var pickResolve = null;
@@ -52,7 +66,7 @@
 
   // ---- updates: the native side looks at the latest GitHub release, downloads the APK with Android's DownloadManager
   // and hands it to the system installer. The page only shows the state.
-  var ustate = { status: 'idle' }, ucbs = [], lastCheck = 0, silentCheck = false, avail = null;
+  var ustate = { status: 'idle' }, ucbs = [], lastCheck = 0, lastTry = 0, silentCheck = false, avail = null;
   function setUpdate(s) { ustate = s; ucbs.slice().forEach(function (cb) { cb(s); }); }
   function newer(a, b) {
     var x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number);
@@ -61,6 +75,7 @@
   }
   window.__dvUpdate = function (s) {
     var r = parse(s), quiet = silentCheck; silentCheck = false;
+    if (r && !r.error && r.version) { try { localStorage.setItem('docuview.lastUpdateOk', String(Date.now())); } catch (e) { /* ignore */ } }
     if (!r || r.error) { if (ustate.status === 'checking' || !quiet) setUpdate({ status: quiet ? 'idle' : 'error' }); return; }
     var v = String(r.version).replace(/^v/, '');
     if (!newer(v, info.version)) { setUpdate({ status: 'uptodate' }); return; }
@@ -90,13 +105,22 @@
     if (!quiet) setUpdate({ status: 'checking' });
     B.checkUpdate();
   }
-  // A quiet check right after the app opens (at most every 30 minutes). A newer version opens the update dialog.
-  setTimeout(function () {
-    var last = Number(localStorage.getItem('docuview.lastUpdateCheck') || 0);
-    if (Date.now() - last < 30 * 60 * 1000) return;
-    try { localStorage.setItem('docuview.lastUpdateCheck', String(Date.now())); } catch (e) { /* ignore */ }
+  // Automatic checks: shortly after the app opens, every time you come back to it, when the network returns, and every
+  // 15 minutes while it is open. A check is skipped when GitHub answered less than 30 minutes ago; after a failed one
+  // (no network) the next try may come after one minute. A newer version opens the update dialog by itself.
+  var OK_GAP = 30 * 60 * 1000, TRY_GAP = 60 * 1000;
+  function autoCheck() {
+    if (document.hidden || ustate.status === 'checking' || ustate.status === 'downloading') return;
+    var now = Date.now(), ok = 0;
+    try { ok = Number(localStorage.getItem('docuview.lastUpdateOk') || 0); } catch (e) { /* ignore */ }
+    if (now - ok < OK_GAP || now - lastTry < TRY_GAP) return;
+    lastTry = now;
     checkNow(true);
-  }, 2500);
+  }
+  setTimeout(autoCheck, 2500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(autoCheck, 800); });
+  window.addEventListener('online', function () { setTimeout(autoCheck, 1500); });
+  setInterval(autoCheck, 15 * 60 * 1000);
 
   // Android asks for memory back (or the page process was rebuilt): viewers free what is not on screen.
   window.__dvTrim = function (level) { try { window.dispatchEvent(new CustomEvent('dv-trim', { detail: { level: Number(level) || 0 } })); } catch (e) { /* ignore */ } };

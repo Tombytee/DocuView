@@ -438,7 +438,6 @@ html.android input, html.android textarea { -webkit-user-select: text; user-sele
 /* Large documents: no fade-in on a huge element (it forces a giant GPU layer), cheaper layout per page */
 html.android #viewer > * { animation: none; }
 html.android .pdf-page { contain: layout paint; }
-html.android #viewer.pinching { overscroll-behavior: none; }
 
 /* Touch feedback: a Material state layer that appears at once on press and fades out gently */
 html.android button, html.android .nav .pill, html.android .row, html.android .chip { transition: background-color .25s ease, transform .12s ease; }
@@ -476,20 +475,30 @@ body.reduce-motion #page-chip { transition: none; }
 body.reduce-motion dialog[open] { animation: none !important; }
 
 /* ============ Update dialog (Android) ============ */
-#update-dialog { width: 440px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; text-align: left; }
-.upd-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.upd-head h3 { margin: 0; }
-.upd-head p { font-size: 13px; margin-top: 2px; }
-#update-dialog .sc-icon { background: var(--primary-container); color: var(--on-primary-container); }
-#update-dialog .sc-icon .i { fill: none; stroke-width: 1.9; }
-.upd-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; max-height: 38vh; overflow: auto; background: var(--surface-low); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; color: var(--on-surface); -webkit-user-select: text; user-select: text; }
-.upd-progress { display: flex; align-items: center; gap: 12px; margin: 6px 0 14px; }
+/* ---- update dialog (Material 3 style: tonal badge, version chips, "What's new" card, one clear primary action) ---- */
+#update-dialog { width: 400px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; text-align: center; padding: 28px 24px 20px; }
+.upd-hero { display: flex; flex-direction: column; align-items: center; margin-bottom: 18px; }
+.upd-badge { width: 64px; height: 64px; border-radius: 22px; display: grid; place-items: center; background: var(--primary-container); color: var(--on-primary-container); margin-bottom: 16px; }
+.upd-badge .i { width: 30px; height: 30px; fill: none; stroke-width: 1.9; }
+#update-dialog h3 { margin: 0; font: 600 22px/1.25 var(--font); letter-spacing: 0; }
+#upd-sub { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--on-surface-var); }
+.upd-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.upd-chip { padding: 5px 12px; border-radius: 10px; background: var(--surface-highest); color: var(--on-surface); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.upd-chip.new { background: var(--primary); color: var(--on-primary); }
+.upd-chip.size { background: transparent; border: 1px solid var(--outline-var); color: var(--on-surface-var); }
+.upd-arrow { color: var(--on-surface-var); font-size: 15px; }
+.upd-news { text-align: left; margin-bottom: 16px; background: var(--surface-low); border-radius: 20px; padding: 14px 16px 6px; }
+.upd-news h4 { margin: 0 0 6px; font: 600 12px/1 var(--font); letter-spacing: .6px; text-transform: uppercase; color: var(--on-surface-var); }
+.upd-notes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.55; max-height: 30vh; overflow: auto; padding: 4px 0 10px; color: var(--on-surface); -webkit-user-select: text; user-select: text; overscroll-behavior: contain; }
+.upd-progress { display: flex; align-items: center; gap: 12px; margin: 4px 0 18px; }
 .upd-track { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-highest); overflow: hidden; }
 .upd-track i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--primary); transition: width .35s cubic-bezier(.2, 0, 0, 1); }
 body.reduce-motion .upd-track i { transition: none; }
-#upd-pct { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--on-surface-var); }
-.upd-msg { font-size: 13.5px; line-height: 1.5; margin: 0 0 14px; padding: 10px 14px; border-radius: 14px; background: var(--primary-container); color: var(--on-primary-container) !important; }
-#update-dialog .dlg-actions { margin-top: 4px; }
+#upd-pct { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; color: var(--on-surface); }
+.upd-msg { font-size: 13.5px; line-height: 1.5; margin: 0 0 16px; padding: 10px 14px; border-radius: 14px; background: var(--primary-container); color: var(--on-primary-container) !important; text-align: left; }
+.upd-actions { display: flex; flex-direction: column; gap: 6px; }
+.upd-actions button { width: 100%; justify-content: center; height: 48px; border-radius: 24px; font-size: 15px; font-weight: 600; }
+.upd-actions .ghost { height: 44px; color: var(--primary); font-weight: 500; }
 #update-dialog button:disabled { opacity: .6; cursor: default; }
 html.android #update-dialog { width: 100%; max-width: none; max-height: min(90vh, calc(100dvh - 24px)); }
 
@@ -502,3 +511,8 @@ html.android body.reduce-motion #topbar { transition: none; }
 /* ============ Android: pages that are far off screen are not laid out or painted (long Word / PowerPoint files) ============ */
 html.android .docx-wrapper > section.docx { content-visibility: auto; contain-intrinsic-size: auto 1123px; }
 html.android .pptx-preview-slide-wrapper { content-visibility: auto; contain-intrinsic-size: auto 540px; }
+
+/* ---- Android: the app shell is pinned to the screen and can never be scrolled, zoomed or pushed around ---- */
+html.android, html.android body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+html.android #app, html.android #main { height: 100%; overflow: hidden; touch-action: pan-x pan-y; }
+html.android #topbar { flex: none; }

@@ -677,10 +677,19 @@ if (api.platform === 'android') {
   const snoozed = (v) => { try { const o = JSON.parse(localStorage.getItem('docuview.updSnooze') || '{}'); return o.v === v && Date.now() - o.t < 24 * 3600 * 1000; } catch { return false; } };
   const setMsg = (t) => { $('#upd-msg').textContent = t || ''; $('#upd-msg').hidden = !t; };
   function renderUpd(s) {
-    $('#upd-sub').textContent = `DocuView ${s.version || ''}${s.size ? ` · ${mb(s.size)}` : ''} · you have v${api.appVersion}`;
+    $('#upd-sub').textContent = s.status === 'ready' ? 'Everything is downloaded.' : s.status === 'downloading' ? 'Keep using the app. You can close this window.' : 'A newer version of DocuView is ready for you.';
+    const chips = $('#upd-chips');
+    chips.replaceChildren();
+    const chip = (text, cls) => { const c = document.createElement('span'); c.className = cls; c.textContent = text; chips.append(c); };
+    chip(`v${api.appVersion}`, 'upd-chip');
+    const arrow = document.createElement('span'); arrow.className = 'upd-arrow'; arrow.textContent = '→'; chips.append(arrow);
+    chip(`v${s.version || ''}`, 'upd-chip new');
+    if (s.size) chip(mb(s.size), 'upd-chip size');
     const notes = cleanNotes(s.notes);
-    $('#upd-notes').textContent = notes; $('#upd-notes').hidden = !notes || s.status === 'downloading';
+    $('#upd-notes').textContent = notes; $('#upd-notes').hidden = !notes;
+    $('#upd-news').hidden = !notes || s.status === 'downloading';
     $('#upd-progress').hidden = s.status !== 'downloading';
+    $('#upd-progress').setAttribute('aria-valuenow', String(s.percent || 0));
     const go = $('#b-upd-go'), later = $('#b-upd-later');
     go.disabled = false; setMsg('');
     if (s.status === 'downloading') {
@@ -730,8 +739,19 @@ if (api.platform === 'android') {
   window.addEventListener('dv-update-available', (e) => {
     const d = e.detail;
     if (d.auto && snoozed(d.version)) return;
-    if (d.auto && state.view !== 'home') { toast(`DocuView ${d.version} is available. Open Settings to update.`, 6000); return; }
+    // reading a document: do not interrupt, but show the dialog as soon as you are back on a normal screen
+    if (d.auto && state.view === 'doc') { noticeWaiting = true; return; }
     if (lastUpdate) openUpdateDialog(lastUpdate);
+  });
+  let noticeWaiting = false;
+  window.addEventListener('dv-view-change', () => {
+    if (!noticeWaiting || state.view === 'doc') return;
+    noticeWaiting = false;
+    if (lastUpdate && lastUpdate.version && !snoozed(lastUpdate.version)) openUpdateDialog(lastUpdate);
+  });
+  // closing the dialog with Back or a tap outside counts as "Later", so it does not come back at every check
+  upd.addEventListener('close', () => {
+    if (lastUpdate && ['available', 'ready'].includes(lastUpdate.status) && lastUpdate.version) snooze(lastUpdate.version);
   });
   document.querySelectorAll('#sidebar .nav').forEach((n) => n.addEventListener('click', () => api.haptic('tick')));
   // A small "3 / 12" chip while you scroll through a paged document
@@ -751,7 +771,7 @@ if (api.platform === 'android') {
   const root = document.documentElement;
   const topbar = $('#topbar');
   let tbHidden = false, lastTop = 0, acc = 0, lockUntil = 0, tbRaf = 0;
-  const measure = () => { if (!tbHidden) root.style.setProperty('--tb-h', String(topbar.offsetHeight)); };
+  const measure = () => { root.style.setProperty('--tb-h', String(topbar.offsetHeight)); };   // (margin does not change offsetHeight, so this is right even while hidden)
   const setBar = (hide) => {
     if (hide === tbHidden) return;
     measure();
@@ -777,10 +797,26 @@ if (api.platform === 'android') {
       if (acc > 14) setBar(true); else if (acc < -10) setBar(false);
     });
   }, { passive: true });
-  // Pinch to zoom and double-tap zoom: the document is scaled on the GPU while the fingers move and the real zoom is
-  // applied once when they lift (see touch-zoom.js). Loaded only here, so the desktop app never downloads it.
-  import('./touch-zoom.js').then((m) => m.initTouchZoom({ viewer, state, setZoom, fit, haptic: (k) => api.haptic && api.haptic(k) }))
-    .catch((e) => console.error('touch zoom unavailable', e));
+  // Pinch and double-tap zoom are switched off on purpose (native feel); zoom is in the toolbar buttons.
+  // The app shell must never move: text selection, focus and scrollIntoView can scroll an `overflow: hidden` page,
+  // which pushes the header or the bottom bar out of sight. Anything that scrolls the shell is put straight back.
+  const shell = () => [document.scrollingElement, document.documentElement, document.body, $('#app'), $('#main')];
+  let pinRaf = 0;
+  const pin = () => {
+    if (pinRaf) return;
+    pinRaf = requestAnimationFrame(() => {
+      pinRaf = 0;
+      for (const e of shell()) if (e && (e.scrollTop || e.scrollLeft)) { e.scrollTop = 0; e.scrollLeft = 0; }
+    });
+  };
+  window.addEventListener('scroll', (e) => {
+    const t = e.target;
+    if (t === document || t === document.documentElement || t === document.body || (t && (t.id === 'app' || t.id === 'main'))) pin();
+  }, true);
+  window.addEventListener('focusin', pin);
+  window.addEventListener('resize', pin);
+  window.addEventListener('orientationchange', () => { pin(); setBar(false); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pin(); setBar(false); } });
 }
 
 // ---------------------------------------------------------------- safety net

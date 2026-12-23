@@ -25,6 +25,7 @@ import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -96,6 +97,7 @@ public class MainActivity extends Activity {
     private String dlVersion = "";
     private boolean polling = false;
     private boolean recovered = false;     // the WebView process died (usually: out of memory) and was rebuilt
+    private boolean multiTouch = false;    // a two-finger gesture is in progress: it is swallowed so nothing can zoom
     private String pendingInstall = null;   // version to install as soon as the user allows "install unknown apps"
 
     @Override
@@ -116,6 +118,31 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(dark ? Color.parseColor("#202124") : Color.parseColor("#f8f9fc"));
         setContentView(web);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
+        // Two fingers never zoom or move the app: the gesture is cancelled for the page and swallowed until all fingers are up.
+        // (Only single-finger scrolling and taps reach the page, so it behaves like a native app, not a web page.)
+        multiTouch = false;
+        web.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                int a = ev.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) multiTouch = false;
+                if (!multiTouch && ev.getPointerCount() > 1) {
+                    multiTouch = true;
+                    MotionEvent cancel = MotionEvent.obtain(ev);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    v.onTouchEvent(cancel);
+                    cancel.recycle();
+                }
+                if (multiTouch) {
+                    if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) multiTouch = false;
+                    return true;
+                }
+                return false;
+            }
+        });
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -126,6 +153,8 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(false);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setLoadWithOverviewMode(false);
         s.setTextZoom(100);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -618,8 +647,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (web != null) web.onPause();
+        super.onPause();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (web != null) { web.onResume(); web.requestLayout(); }
         if (dlId != -1) startPolling(0);
         if (pendingInstall != null && Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) {
             String v = pendingInstall; pendingInstall = null;
@@ -679,6 +715,68 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ the bridge the page talks to
+
+    /** Latest release from the GitHub API: version, APK link, size and release notes. null when it cannot be read. */
+    private JSONObject updateFromApi() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(RELEASE_API).openConnection();
+        c.setConnectTimeout(8000); c.setReadTimeout(10000);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("User-Agent", "DocuView-Android");
+        if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
+        StringBuilder sb = new StringBuilder();
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+        String line; while ((line = r.readLine()) != null && sb.length() < 2000000) sb.append(line);
+        r.close();
+        JSONObject rel = new JSONObject(sb.toString());
+        String tag = rel.optString("tag_name", "");
+        String url = "";
+        long size = 0;
+        JSONArray assets = rel.optJSONArray("assets");
+        if (assets != null) for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.getJSONObject(i);
+            String n = a.optString("name", "");
+            String dl = a.optString("browser_download_url", "");
+            if (n.toLowerCase(Locale.ROOT).endsWith(".apk") && dl.startsWith("https://github.com/Tombytee/DocuView/")) { url = dl; size = a.optLong("size", 0); break; }
+        }
+        JSONObject o = new JSONObject();
+        if (url.isEmpty() || tag.isEmpty()) { o.put("error", "no apk"); return o; }   // release exists, its APK is not uploaded yet
+        String body = rel.optString("body", "");
+        return finishUpdate(o, tag.replaceFirst("^v", ""), url, size, body.length() > 6000 ? body.substring(0, 6000) : body);
+    }
+
+    /** Second source: the "latest release" page redirects to the newest tag. No notes or size, but no rate limit either. */
+    private JSONObject updateFromRedirect() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL("https://github.com/Tombytee/DocuView/releases/latest").openConnection();
+        c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(8000); c.setReadTimeout(10000);
+        c.setRequestProperty("User-Agent", "DocuView-Android");
+        int code = c.getResponseCode();
+        String loc = c.getHeaderField("Location");
+        c.disconnect();
+        if (code < 300 || code >= 400 || loc == null) return null;
+        String mark = "/releases/tag/v";
+        int i = loc.lastIndexOf(mark);
+        if (i < 0) return null;
+        String ver = loc.substring(i + mark.length());
+        if (!validVersion(ver)) return null;
+        String apk = UPDATE_BASE + "v" + ver + "/DocuView-Android-" + ver + ".apk";
+        HttpURLConnection h = (HttpURLConnection) new URL(apk).openConnection();   // the APK must already be on the release
+        h.setRequestMethod("HEAD");
+        h.setConnectTimeout(8000); h.setReadTimeout(10000);
+        h.setRequestProperty("User-Agent", "DocuView-Android");
+        if (h.getResponseCode() != 200) { h.disconnect(); return null; }
+        long size = h.getContentLength();
+        h.disconnect();
+        return finishUpdate(new JSONObject(), ver, apk, size > 0 ? size : 0, "");
+    }
+
+    private JSONObject finishUpdate(JSONObject o, String ver, String url, long size, String notes) throws JSONException {
+        o.put("version", ver); o.put("url", url); o.put("size", size); o.put("notes", notes);
+        boolean have = false;
+        if (validVersion(ver)) { have = validApk(updateFile(ver)); if (dlId == -1) deleteApks(ver); }
+        o.put("cached", have);
+        return o;
+    }
 
     private class Bridge {
         @JavascriptInterface
@@ -797,42 +895,17 @@ public class MainActivity extends Activity {
         public void checkUpdate() {
             new Thread(new Runnable() { @Override public void run() {
                 String out;
-                try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(RELEASE_API).openConnection();
-                    c.setConnectTimeout(8000); c.setReadTimeout(10000);
-                    c.setRequestProperty("Accept", "application/vnd.github+json");
-                    c.setRequestProperty("User-Agent", "DocuView-Android");
-                    if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
-                    StringBuilder sb = new StringBuilder();
-                    BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
-                    String line; while ((line = r.readLine()) != null && sb.length() < 2000000) sb.append(line);
-                    r.close();
-                    JSONObject rel = new JSONObject(sb.toString());
-                    String tag = rel.optString("tag_name", "");
-                    String url = "";
-                    long size = 0;
-                    JSONArray assets = rel.optJSONArray("assets");
-                    if (assets != null) for (int i = 0; i < assets.length(); i++) {
-                        JSONObject a = assets.getJSONObject(i);
-                        String n = a.optString("name", "");
-                        String dl = a.optString("browser_download_url", "");
-                        if (n.toLowerCase(Locale.ROOT).endsWith(".apk") && dl.startsWith("https://github.com/Tombytee/DocuView/")) { url = dl; size = a.optLong("size", 0); break; }
-                    }
-                    JSONObject o = new JSONObject();
-                    if (url.isEmpty() || tag.isEmpty()) o.put("error", "no apk");
-                    else {
-                        String ver = tag.replaceFirst("^v", "");
-                        o.put("version", ver); o.put("url", url); o.put("size", size);
-                        String body = rel.optString("body", "");
-                        o.put("notes", body.length() > 6000 ? body.substring(0, 6000) : body);
-                        boolean have = false;
-                        if (validVersion(ver)) { have = validApk(updateFile(ver)); if (dlId == -1) deleteApks(ver); }
-                        o.put("cached", have);
-                    }
-                    out = o.toString();
-                } catch (Exception e) {
-                    out = "{\"error\":\"offline\"}";
+                JSONObject o = null;
+                try { o = updateFromApi(); } catch (Exception e) { o = null; }
+                if (o == null) {
+                    // api.github.com allows only 60 requests an hour per network, which many phones share. The plain release
+                    // page has no such limit, so it is the second source.
+                    try { o = updateFromRedirect(); } catch (Exception e) { o = null; }
                 }
+                try {
+                    if (o == null) { o = new JSONObject(); o.put("error", "offline"); }
+                } catch (Exception ignored) { }
+                out = o == null ? "{\"error\":\"offline\"}" : o.toString();
                 final String res = out;
                 runOnUiThread(new Runnable() { @Override public void run() { deliver("__dvUpdate", res); } });
             }}).start();
