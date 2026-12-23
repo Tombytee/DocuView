@@ -135,7 +135,9 @@ ok(/FileProvider\.getUriForFile/.test(java) && /FLAG_GRANT_READ_URI_PERMISSION/.
 const ui = rd('src/renderer/index.html'), app = rd('src/renderer/js/app.js'), css = rd('src/renderer/css/styles.css');
 for (const id of ['update-dialog', 'upd-notes', 'upd-bar', 'b-upd-go', 'b-upd-later']) ok(ui.includes('id="' + id + '"'), 'update dialog element #' + id);
 ok(/download: async function/.test(shim) && /cancel: async function/.test(shim) && /B\.downloadUpdate\(u, v\)/.test(shim), 'shim download/cancel');
-ok(/setTimeout\(function \(\) \{[\s\S]{0,260}checkNow\(true\);\s*\}, 2500\)/.test(shim), 'update check right after the app opens');
+ok(/setTimeout\(autoCheck, 2500\)/.test(shim) && /function autoCheck\(\)[\s\S]{0,500}checkNow\(true\)/.test(shim), 'update check right after the app opens');
+ok(/visibilitychange/.test(shim) && /addEventListener\('online'/.test(shim) && /setInterval\(autoCheck/.test(shim), 'update check also runs on resume, when the network returns and periodically');
+ok(/docuview\.lastUpdateOk/.test(shim) && !/lastCheck = Date\.now\(\)/.test(shim.slice(shim.indexOf('function autoCheck'), shim.indexOf('function autoCheck') + 700)), 'a failed check does not block the next one');
 ok(/dv-update-available/.test(app) && /openUpdateDialog/.test(app), 'update dialog opens when a version is found');
 // ---- header that hides while reading
 ok(/html\.android\.tb-hidden\[data-view="doc"\] #topbar \{ margin-top: calc\(-1px \* var\(--tb-h/.test(css), 'header hides by sliding up');
@@ -200,5 +202,18 @@ ok(/\\d\{16,\}/.test(textjs), 'JSON with huge numbers is not rewritten');
 ok(!/\.html-frame, \.sheet-host, \.slide-card/.test(css), 'slides are not inverted twice in the dark theme');
 ok(/pendingScroll/.test(pdfjs) && /applyHighlights\(e, scroll\)/.test(pdfjs), 'PDF search only scrolls when searching');
 ok(/Math\.floor\(6000 \/ Math\.max\(1, model\.ncols/.test(rd('src/renderer/js/lib/grid.js')), 'wide sheets are built in small batches');
+
+// ---- UI stability (v1.13.0): no zoom, pinned shell, reliable bars, update source fallback
+ok(/setOnTouchListener/.test(java) && /getPointerCount\(\) > 1/.test(java) && /ACTION_CANCEL/.test(java) && /setDisplayZoomControls\(false\)/.test(java) && /setSupportZoom\(false\)/.test(java), 'two-finger gestures are swallowed natively and zoom is off in WebView');
+ok(/web\.onPause\(\)/.test(java) && /web\.onResume\(\)/.test(java), 'WebView follows the activity lifecycle');
+ok(/updateFromApi\(\)/.test(java) && /updateFromRedirect\(\)/.test(java) && /setInstanceFollowRedirects\(false\)/.test(java), 'update check has a second source when the GitHub API is rate limited');
+ok(/user-scalable=no/.test(shim) && /maximum-scale=1/.test(shim) && /gesturestart/.test(shim), 'viewport is locked against zoom');
+// (an old touch-zoom.js may still sit in the repo because uploads cannot delete files; what matters is that nothing loads it)
+ok(!/touch-zoom/.test(app) && !/touch-zoom/.test(rd('src/renderer/index.html')), 'pinch zoom code is no longer loaded');
+ok(/html\.android, html\.android body \{ position: fixed; inset: 0/.test(css) && /touch-action: pan-x pan-y/.test(css), 'app shell is pinned and double-tap zoom is off');
+ok(/const pin = \(\) =>/.test(app) && /addEventListener\('scroll'[\s\S]{0,200}true\)/.test(app), 'anything that scrolls the app shell is put back');
+ok(/noticeWaiting/.test(app) && /upd\.addEventListener\('close'/.test(app), 'update dialog waits for a normal screen and respects dismissal');
+const html = rd('src/renderer/index.html');
+ok(/upd-chips/.test(html) && /class="upd-badge"/.test(html) && /\.upd-news/.test(css), 'redesigned update dialog');
 
 console.log('ANDROID TESTS PASSED (' + n + ' checks)');
