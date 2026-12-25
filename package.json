@@ -1,7 +1,7 @@
 {
   "name": "docuview",
-  "version": "1.13.0",
-  "description": "A lightweight, modern document viewer for Windows, Linux and Android",
+  "version": "1.14.0",
+  "description": "A lightweight, modern document viewer for Windows and Linux",
   "main": "src/main/main.js",
   "author": "Subham Kumar Prusty",
   "license": "MIT",
@@ -10,9 +10,8 @@
     "start": "npm run vendor && electron .",
     "dist": "npm run vendor && electron-builder --win nsis portable --x64 --publish never",
     "dist:linux": "npm run vendor && electron-builder --linux AppImage deb --x64 --publish never",
-    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/zoom.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs && node tests/feedback.test.mjs && node tests/android.test.cjs",
-    "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always",
-    "android:prepare": "node scripts/android-prepare.js"
+    "test": "node tests/logic.test.mjs && node tests/updater.test.cjs && node tests/associations.test.cjs && node tests/donate.test.cjs && node tests/linux.test.cjs && node tests/zoom.test.cjs && node tests/formats.test.cjs && node tests/highlight.test.mjs && node tests/feedback.test.mjs",
+    "release": "npm run vendor && electron-builder --win nsis portable --x64 --publish always"
   },
   "dependencies": {
     "word-extractor": "^1.0.4",

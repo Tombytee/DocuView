@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DocuView · Every document, one light viewer</title>
-<meta name="description" content="DocuView is a fast, private, Material 3 document viewer for Windows, Linux and Android. Open PDF, Word, Excel, PowerPoint, EPUB, Markdown and images. Updates itself in the background.">
+<meta name="description" content="DocuView is a fast, private, Material 3 document viewer for Windows and Linux. Open PDF, Word, Excel, PowerPoint, EPUB, Markdown and images. Updates itself in the background.">
 <meta name="theme-color" content="#0b57d0">
 <link rel="canonical" href="https://tombytee.github.io/DocuView/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DocuView">
 <meta property="og:url" content="https://tombytee.github.io/DocuView/">
 <meta property="og:title" content="DocuView: every document, one light viewer">
-<meta property="og:description" content="A fast, private document viewer for Windows, Linux and Android. Opens 54 file types, with silent automatic updates. Free and open source.">
+<meta property="og:description" content="A fast, private document viewer for Windows and Linux. Opens 54 file types, with silent automatic updates. Free and open source.">
 <meta property="og:image" content="https://tombytee.github.io/DocuView/assets/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -20,7 +20,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="DocuView: every document, one light viewer">
-<meta name="twitter:description" content="A fast, private document viewer for Windows, Linux and Android. 54 file types, silent automatic updates, free and open source.">
+<meta name="twitter:description" content="A fast, private document viewer for Windows and Linux. 54 file types, silent automatic updates, free and open source.">
 <meta name="twitter:image" content="https://tombytee.github.io/DocuView/assets/og.png">
 <meta name="twitter:image:alt" content="DocuView, a light document viewer for Windows 10 and 11 and Linux, showing an open invoice.">
 <link rel="icon" href="assets/icon.png" type="image/png">
@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <script>document.documentElement.classList.add('js');try{var t=localStorage.getItem('dv-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DocuView","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11, Linux, Android","description":"A fast, private, Material 3 document viewer for Windows and Linux that opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Subham Kumar Prusty"},"url":"https://tombytee.github.io/DocuView/","downloadUrl":"https://github.com/Tombytee/DocuView/releases/latest"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"DocuView","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 10, Windows 11, Linux","description":"A fast, private, Material 3 document viewer for Windows and Linux that opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Subham Kumar Prusty"},"url":"https://tombytee.github.io/DocuView/","downloadUrl":"https://github.com/Tombytee/DocuView/releases/latest"}</script>
 <noscript><style>.skeleton{color:inherit!important;background:none!important;animation:none!important}</style></noscript>
 <style>
 /* Direction: a document viewer's own vocabulary. Ruled-paper grid, the app's real text-selection highlight as the hero gesture, Material 3 blue on blue-tinted neutrals, mono for version data. */
@@ -494,8 +494,7 @@ dialog#lb button { position: absolute; top: -48px; right: 0; width: 42px; height
 .os-switch button:hover { background: var(--surface2); color: var(--ink); }
 .os-switch button:focus-visible { outline: 3px solid var(--sel); outline-offset: 1px; }
 .os-switch button[aria-pressed="true"] { background: var(--pri); color: var(--pri-ink); }
-#dl[data-os="win"] .lx, #dl[data-os="win"] .ax, #dl[data-os="lin"] .wx, #dl[data-os="lin"] .ax, #dl[data-os="and"] .wx, #dl[data-os="and"] .lx { display: none !important; }
-@media (max-width: 480px) { .os-switch button { padding: 8px 12px; gap: 6px; font-size: 13.5px; } .os-tabs button { padding: 8px 14px; } .os-tabs { gap: 2px; } }
+#dl[data-os="win"] .lx, #dl[data-os="lin"] .wx { display: none !important; }
 .steps code, .lx-note code { font: 600 .9em var(--font-mono); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 1px 7px; overflow-wrap: anywhere; }
 .lx-note { color: var(--muted); font-size: .95rem; margin-top: 14px; }
 
@@ -649,7 +648,6 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-win" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
     <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.9 1.4-1.9-.5-1.2.2-2.6 1.6-2.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/></symbol>
-    <symbol id="i-android" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></symbol>
     <symbol id="i-linux" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -697,10 +695,10 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
 <div class="hero">
   <div class="wrap">
     <div class="hero-copy">
-      <a class="pill" href="#download" id="hero-pill"><b class="v-pill mono">latest</b><span class="dot"></span><span class="pill-text">Free for Windows, Linux and Android</span></a>
+      <a class="pill" href="#download" id="hero-pill"><b class="v-pill mono">latest</b><span class="dot"></span><span class="pill-text">Free for Windows and Linux</span></a>
       <h1 class="title">Every document. <mark class="sel" style="color:inherit">One light viewer.</mark></h1>
-      <p class="lede">DocuView opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images in a clean Material 3 window. It starts fast, stays private on your device, and updates itself in the background.</p>
-      <div class="os-switch" id="hero-os" role="group" aria-label="Choose your system"><button type="button" data-os="win" aria-pressed="true"><svg class="i"><use href="#i-win"/></svg>Windows</button><button type="button" data-os="lin" aria-pressed="false"><svg class="i"><use href="#i-linux"/></svg>Linux</button><button type="button" data-os="and" aria-pressed="false"><svg class="i"><use href="#i-android"/></svg>Android</button></div>
+      <p class="lede">DocuView opens PDF, Word, Excel, PowerPoint, EPUB, Markdown and images in a clean Material 3 window. It starts fast, stays private on your PC, and updates itself in the background.</p>
+      <div class="os-switch" id="hero-os" role="group" aria-label="Choose your system"><button type="button" data-os="win" aria-pressed="true"><svg class="i"><use href="#i-win"/></svg>Windows</button><button type="button" data-os="lin" aria-pressed="false"><svg class="i"><use href="#i-linux"/></svg>Linux</button></div>
       <div class="cta">
         <a class="btn pri dl-link" id="hero-dl" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for <span class="os-name">Windows</span> <small class="v-btn"></small></a>
         <a class="btn ghost" href="#stage">Try it live</a>
@@ -990,7 +988,6 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
         <div class="os-tabs" role="tablist" aria-label="Choose your system" id="os-tabs">
           <button type="button" role="tab" id="tab-win" data-os="win" aria-selected="true">Windows</button>
           <button type="button" role="tab" id="tab-lin" data-os="lin" aria-selected="false">Linux</button>
-          <button type="button" role="tab" id="tab-and" data-os="and" aria-selected="false">Android</button>
         </div>
         <div class="files" id="files">
           <a class="file main dl-link wx" id="file-setup" href="https://github.com/Tombytee/DocuView/releases/latest">
@@ -1004,9 +1001,6 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
           </a>
           <a class="file dl-link lx" id="file-deb" href="https://github.com/Tombytee/DocuView/releases/latest">
             <svg class="i"><use href="#i-down"/></svg><span class="ft"><b>.deb package</b><small id="deb-meta">For Ubuntu, Debian and Mint. Update by hand</small></span><svg class="i"><use href="#i-chev"/></svg>
-          </a>
-          <a class="file main dl-link ax" id="file-apk" href="https://github.com/Tombytee/DocuView/releases/latest">
-            <svg class="i"><use href="#i-down"/></svg><span class="ft"><b>Android APK</b><small id="apk-meta">For Android 7 and newer. Update from inside the app</small></span><svg class="i"><use href="#i-chev"/></svg>
           </a>
         </div>
         <p class="err" id="err" hidden></p>
@@ -1022,12 +1016,6 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
           <li><span><b>.deb:</b> install it with <code>sudo apt install ./DocuView-Linux-*.deb</code>, then open DocuView from your app menu.</span></li>
           <li><span>Open any file with <b>Open with, DocuView</b>. The AppImage updates itself; for the .deb, download the new version when it is released.</span></li>
         </ol>
-          <ol class="steps ax">
-          <li><span><b>Download the APK</b> on your phone and open it.</span></li>
-          <li><span>If Android asks, allow <b>Install unknown apps</b> for your browser or Files app, then tap <b>Install</b>. Google Play Protect may show a warning because the app is not from the Play Store; choose <b>Install anyway</b>.</span></li>
-          <li><span>Open files from <b>Browse files</b>, or tap a document in any app and choose <b>DocuView</b>. When a new version is out, DocuView tells you and opens the download.</span></li>
-        </ol>
-          <p class="lx-note ax" id="ax-none" hidden>The Android app is not part of this release yet. It is added to the release page a few minutes after the Windows files.</p>
           <p class="lx-note lx" id="lx-none" hidden>The Linux build is not part of this release yet. It is added to the release page a few minutes after the Windows files.</p>
           <ol class="steps wx">
           <li><span><b>Download the installer</b> and run it. It installs for your user, no admin rights needed.</span></li>
@@ -1062,7 +1050,6 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
       <details name="faq"><summary>How do I report a bug or suggest a feature?<svg class="i"><use href="#i-plus"/></svg></summary><p>Open <b>Settings</b> in DocuView and press <b>Report a bug</b> or <b>Send feedback</b> (or press <span class="mono">F1</span>). It opens a ready-filled GitHub issue that you send with one click. You see everything before it goes, and file names or document contents are never included. If a file will not open, the error screen has a <b>Report this problem</b> button. No GitHub account? Press <b>Send by email</b> instead. It writes the report to <b>aiwebnix@gmail.com</b> from your own email app or Gmail, no sign-in needed.</p></details>
       <details name="faq"><summary>How can I support DocuView?<svg class="i"><use href="#i-plus"/></svg></summary><p>Using it and telling a friend helps most. If you would like to tip, scan the UPI QR code in the <a href="#support">Support</a> section or copy the UPI ID. Reporting problems on GitHub helps too.</p></details>
       <details name="faq"><summary>Does DocuView run on Linux?<svg class="i"><use href="#i-plus"/></svg></summary><p>Yes. Each release has a Linux AppImage (works on most distributions and updates itself) and a .deb package for Ubuntu, Debian and Mint. It opens the same formats as the Windows version.</p></details>
-      <details name="faq"><summary>Is there an Android app?<svg class="i"><use href="#i-plus"/></svg></summary><p>Yes. Each release has an Android APK (Android 7 and newer) with a layout made for phones: bottom navigation, a steady app-like frame (no accidental screen zooming) and a Back button that closes the document. It opens the same file types except old binary <b>.doc</b> files, which need the desktop app (save them as .docx first). Your files are opened on the phone and never uploaded. The app is not on the Play Store yet, so Android asks you to allow installing from your browser or Files app. It checks for a new version when it opens and again when you come back to it, and shows an update dialog with the release notes; the APK is downloaded with Android's download manager and you confirm the install on the system screen. Updates are never installed silently.</p></details>
       <details name="faq"><summary>Which Windows versions are supported?<svg class="i"><use href="#i-plus"/></svg></summary><p>Windows 10 and 11.</p></details>
     </div>
   </div>
@@ -1129,7 +1116,7 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
     <div class="cta-band reveal">
       <img src="assets/icon.png" alt="" width="64" height="64">
       <h2>Your next file opens in a second.</h2>
-      <p>Free, private and always up to date. Get the latest DocuView for Windows, Linux or Android.</p>
+      <p>Free, private and always up to date. Get the latest DocuView for Windows or Linux.</p>
       <a class="btn inv dl-link" href="https://github.com/Tombytee/DocuView/releases/latest"><svg class="i"><use href="#i-down"/></svg>Download for <span class="os-name">Windows</span> <small class="v-btn"></small></a>
     </div>
   </div>
@@ -1359,7 +1346,7 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
   }
   function setStats(rels, rawLen) {
     var dl = 0;
-    rels.forEach(function (r) { (r.assets || []).forEach(function (a) { if (/\.(exe|AppImage|deb|apk)$/i.test(a.name || '')) dl += +a.download_count || 0; }); });
+    rels.forEach(function (r) { (r.assets || []).forEach(function (a) { if (/\.(exe|AppImage|deb)$/i.test(a.name || '')) dl += +a.download_count || 0; }); });
     $('#st-ver').textContent = 'v' + ver(rels[0].tag_name);
     var rt = $('#st-rel'); rt.hidden = false; $('#st-rel-n').textContent = rels.length + (rawLen >= 8 ? '+' : '');
     if (dl > 0) { var d = $('#st-dl'); d.hidden = false; countTo($('b', d), dl); }
@@ -1719,19 +1706,19 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
 
   /* ---------- Windows / Linux switch ---------- */
   var dlInfo = { ready: false }, chosenOS = null;
-  function detectOS() { var ua = navigator.userAgent || ''; return /Android/i.test(ua) ? 'and' : /Linux/i.test(ua) && !/CrOS/i.test(ua) ? 'lin' : 'win'; }
+  function detectOS() { var ua = navigator.userAgent || ''; return /Linux/i.test(ua) && !/Android|CrOS/i.test(ua) ? 'lin' : 'win'; }
   // the main buttons follow the visitor's system, but only point at Linux when this release really has Linux files
   function applyOS(os) {
     if (os) chosenOS = os;
-    var hasLin = !!(dlInfo.appimg || dlInfo.deb), hasAnd = !!dlInfo.apk, det = detectOS();
-    var eff = chosenOS || (det === 'lin' && hasLin ? 'lin' : det === 'and' && hasAnd ? 'and' : 'win');
+    var hasLin = !!(dlInfo.appimg || dlInfo.deb);
+    var eff = chosenOS || (detectOS() === 'lin' && hasLin ? 'lin' : 'win');
     $('#dl').dataset.os = eff;
     $$('#os-tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.os === eff)); });
     $$('#hero-os button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.os === eff)); });
-    // an explicit choice is always honoured; without files for that system it links to the release page
-    var main = eff === 'and' ? dlInfo.apk : eff === 'lin' ? (dlInfo.appimg || dlInfo.deb) : dlInfo.setup;
+    var lin = eff === 'lin';   // an explicit choice is always honoured; without Linux files it links to the release page
+    var main = lin ? (dlInfo.appimg || dlInfo.deb) : dlInfo.setup;
     var href = dlInfo.ready ? (main ? safeUrl(main.browser_download_url, dlInfo.page) : dlInfo.page) : null;
-    $$('.os-name').forEach(function (e) { e.textContent = eff === 'and' ? 'Android' : eff === 'lin' ? 'Linux' : 'Windows'; });
+    $$('.os-name').forEach(function (e) { e.textContent = lin ? 'Linux' : 'Windows'; });
     $$('.v-btn').forEach(function (e) { e.textContent = dlInfo.ready ? 'v' + dlInfo.v + (main ? ' · ' + fmtSize(main.size) : '') : ''; });
     if (href) $$('.dl-link:not(.file)').forEach(function (a) { a.href = href; });
   }
@@ -1743,7 +1730,7 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
     if (!rels.length) throw new Error('no releases');
     var r = rels[0], v = ver(r.tag_name), page = safeUrl(r.html_url, 'https://github.com/' + REPO + '/releases/latest');
     var setup = pickAsset(r.assets, /setup.*\.exe$/i), port = pickAsset(r.assets, /portable.*\.exe$/i);
-    var appimg = pickAsset(r.assets, /\.AppImage$/i), deb = pickAsset(r.assets, /\.deb$/i), apk = pickAsset(r.assets, /\.apk$/i);
+    var appimg = pickAsset(r.assets, /\.AppImage$/i), deb = pickAsset(r.assets, /\.deb$/i);
     $('#dl').classList.remove('loading');
     $('#ver-num').innerHTML = '<small>v</small>' + esc(v);
     var badge = $('#ver-badge'); badge.hidden = false; badge.textContent = 'Latest';
@@ -1762,10 +1749,7 @@ html.cur-on.cur-show .cur-dot, html.cur-on.cur-show .cur-ring { opacity: 1; }
     $('#appimage-meta').textContent = (appimg ? appimg.name + ' · ' + fmtSize(appimg.size) : 'Not in this release') + ' · auto-updates';
     $('#deb-meta').textContent = (deb ? deb.name + ' · ' + fmtSize(deb.size) : 'Not in this release') + ' · update by hand';
     $('#lx-none').hidden = !!(appimg || deb);
-    $('#file-apk').href = apk ? safeUrl(apk.browser_download_url, page) : page;
-    $('#apk-meta').textContent = (apk ? apk.name + ' · ' + fmtSize(apk.size) : 'Not in this release') + ' · update from inside the app';
-    $('#ax-none').hidden = !!apk;
-    dlInfo = { page: page, v: v, setup: setup, appimg: appimg, deb: deb, apk: apk, ready: true };
+    dlInfo = { page: page, v: v, setup: setup, appimg: appimg, deb: deb, ready: true };
     applyOS(null);
     $('#all-link').href = 'https://github.com/' + REPO + '/releases';
     $('#notes-title').textContent = "What's new in v" + v;
