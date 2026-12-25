@@ -12,7 +12,7 @@ export function colName(c) {
  * model: { nrows, ncols, cell(r,c) -> {v, num}|null, colWidth(c) -> px|undefined, merges: [{s:{r,c}, e:{r,c}}] }
  */
 export function mountGrid(scroller, container, model) {
-  // about 6000 cells per step, so a very wide sheet is not built 250 rows at a time (250 x 1000 cells froze phones)
+  // about 6000 cells per step, so a very wide sheet is not built 250 rows at a time (250 x 1000 cells made the page freeze)
   const CHUNK = Math.max(12, Math.min(250, Math.floor(6000 / Math.max(1, model.ncols || 1))));
   if (!model.nrows || !model.ncols) {
     container.append(el('div', 'empty-msg', 'This sheet is empty.'));

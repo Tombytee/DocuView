@@ -3,7 +3,6 @@ import { UserError, el, loadLib, availSize } from '../util.js';
 const BASE = (p) => new URL(p, location.href).href;
 
 const CSS_PER_PT = 96 / 72;
-const android = () => !!(window.api && window.api.platform === 'android');
 
 // A canvas keeps its pixels until the garbage collector gets to it. Setting its size to 0 hands the memory back at once.
 function freeCanvas(c) { if (c) { c.width = 0; c.height = 0; } }
@@ -31,17 +30,7 @@ export async function render(file, viewer, ctx) {
   };
   let pdf;
   try {
-    try {
-      // Big PDFs on Android arrive as a URL that is read piece by piece (never loaded whole into memory).
-      pdf = (await open(file.url
-        ? { url: file.url, rangeChunkSize: 1 << 18, disableAutoFetch: true, disableStream: false }
-        : { data: file.data })).pdf;
-    } catch (e) {
-      if (!file.url || cancelled || (e && e.name === 'PasswordException')) throw e;
-      console.warn('Streaming the PDF failed, reading the whole file instead', e);
-      const full = await window.api.readFile(file.path, { full: true });
-      pdf = (await open({ data: full.data })).pdf;
-    }
+    pdf = (await open({ data: file.data })).pdf;
   } catch (e) {
     if (cancelled) throw new UserError('Password entry was cancelled.', 'Protected document');
     if (e && e.name === 'InvalidPDFException') throw new UserError('This file is not a valid PDF or it is damaged.');
@@ -105,9 +94,9 @@ export async function render(file, viewer, ctx) {
       e.div.style.width = Math.floor(vp.width) + 'px';
       e.div.style.height = Math.floor(vp.height) + 'px';
       let out = Math.min(window.devicePixelRatio || 1, window.api.lowEnd ? 1.25 : 2);
-      // A page zoomed far in can be tens of megapixels; phones (and old PCs) run out of memory long before that.
+      // A page zoomed far in can be tens of megapixels; old PCs run out of memory long before that.
       // Above the cap the page is drawn at a lower resolution than the screen, which is blurry but never crashes.
-      const maxPx = android() ? (window.api.lowEnd ? 3.5e6 : 7e6) : (window.api.lowEnd ? 8e6 : 16e6);
+      const maxPx = window.api.lowEnd ? 8e6 : 16e6;
       if (vp.width * vp.height * out * out > maxPx) out = Math.sqrt(maxPx / (vp.width * vp.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.floor(vp.width * out);
@@ -201,7 +190,7 @@ export async function render(file, viewer, ctx) {
       }
       pump();
     },
-    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : android() ? '900px 0px' : '1400px 0px' }
+    { root: viewer, rootMargin: window.api.lowEnd ? '600px 0px' : '1400px 0px' }
   );
   entries.forEach((e) => io.observe(e.div));
 
@@ -252,14 +241,6 @@ export async function render(file, viewer, ctx) {
     viewer.scrollLeft = Math.max(0, cx * viewer.scrollWidth - viewer.clientWidth / 2);
     pump();
   }
-
-  // Android wants memory back: drop every picture that is not on screen, and the caches.
-  function onTrim() {
-    for (const e of entries) if (!e.visible && (e.rendered || e.rendering)) release(e);
-    strCache.clear();
-    try { Promise.resolve(pdf.cleanup()).catch(() => {}); } catch { /* ignore */ }
-  }
-  window.addEventListener('dv-trim', onTrim);
 
   // ---------- search ----------
   let query = '';
@@ -342,7 +323,6 @@ export async function render(file, viewer, ctx) {
     destroy() {
       destroyed = true;
       io.disconnect();
-      window.removeEventListener('dv-trim', onTrim);
       viewer.removeEventListener('scroll', onScroll);
       viewer.removeEventListener('scroll', track);
       entries.forEach((e) => e.div.querySelectorAll('canvas').forEach(freeCanvas));

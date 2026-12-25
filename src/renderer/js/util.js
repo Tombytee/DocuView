@@ -49,8 +49,6 @@ export function el(tag, cls = '', html) {
 }
 
 export function toAB(bytes) {
-  // No copy when the bytes already are a whole buffer: a copy of a big document doubles the memory it needs.
-  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) return bytes.buffer;
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 }
 
@@ -96,9 +94,6 @@ export function availSize(el) {
 }
 
 export function domController(viewer, host, extra = {}) {
-  // Text-like documents (plain text, Markdown, RTF, ODT, old .doc) have no fixed page size. On a phone they reflow to the
-  // screen width at a readable size instead of being shrunk like a printed page.
-  if (extra.reflow && window.api && window.api.platform === 'android') host.classList.add('reflow');
   return {
     zoomable: true,
     minZoom: 0.25,

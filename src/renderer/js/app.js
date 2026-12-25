@@ -97,7 +97,6 @@ function ago(t) {
 // ---------------------------------------------------------------- views
 function showView(name) {
   state.view = name;
-  document.documentElement.dataset.view = name; window.dispatchEvent(new CustomEvent('dv-view-change')); // lets CSS (mobile layout) react to the current screen
   for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name !== 'home') $('#donate-prompt').hidden = true;
@@ -210,7 +209,7 @@ async function openPath(p) {
     } catch (e) {
       const m = String(e && e.message);
       if (m.includes('NOT_FOUND')) { toast('That file no longer exists.'); await api.recent.remove(p); renderRecent(); return; }
-      if (m.includes('TOO_LARGE')) { toast(`That file is larger than ${api.maxMb || 600} MB and cannot be opened.`); return; }
+      if (m.includes('TOO_LARGE')) { toast('That file is larger than 600 MB and cannot be opened.'); return; }
       toast('Could not read that file. It may be locked by another program.');
       return;
     }
@@ -272,13 +271,11 @@ async function openFileNow(file, token) {
     api.setDocOpen(true);
     configureToolbar();
     if (ctrl.zoomable) {
-      if (api.platform === 'android' && ctrl.reflow) setZoom(1, 'fixed'); // text reflows to the screen, no shrinking
-      else if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
+      if (settings.zoom === 'fit') setZoom(Math.min(ctrl.fit('width'), ctrl.maxAutoZoom || 1.25), 'width'); else setZoom(1, 'fixed');
     }
     await api.recent.add({ path: file.path, name: file.name, ext: file.ext, size: file.size });
     settings.opens = (settings.opens || 0) + 1; saveSettings();
     viewer.focus({ preventScroll: true });
-    if (api.platform === 'android') file.data = null;   // everything it needed is parsed; do not keep a second copy of a big file
   } catch (err) {
     if (token !== openSeq) { viewer.replaceChildren(); return; }
     if (err && err.userFacing) console.info(err.message); else console.error(err);
@@ -474,16 +471,10 @@ viewer.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // refit on resize
-// (opening the on-screen keyboard only changes the height: that must not re-render the whole document)
-let rz = 0, lastW = window.innerWidth, lastH = window.innerHeight;
+let rz = 0;
 window.addEventListener('resize', () => {
   clearTimeout(rz);
-  rz = setTimeout(() => {
-    const w = window.innerWidth, h = window.innerHeight;
-    const changed = w !== lastW || (state.mode === 'page' && h !== lastH && !document.activeElement?.closest?.('#findbar'));
-    lastW = w; lastH = h;
-    if (changed && state.view === 'doc' && state.mode !== 'fixed') fit(state.mode);
-  }, 150);
+  rz = setTimeout(() => { if (state.view === 'doc' && state.mode !== 'fixed') fit(state.mode); }, 150);
 });
 
 // keyboard
@@ -550,61 +541,44 @@ document.querySelectorAll('.chip[data-url]').forEach((b) => b.addEventListener('
 
 // ---------------------------------------------------------------- automatic updates (UI only; the work happens in the main process)
 $('#app-version').textContent = api.appVersion ? 'v' + api.appVersion : '';
-let openUpdateDialog = null;   // set on Android (the update dialog)
-let lastUpdate = null;
-const mb = (n) => (n ? `${(n / 1048576).toFixed(1)} MB` : '');
 function updateText(s) {
-  if (s.native) {
-    switch (s.status) {
-      case 'available': return `Version ${s.version} is available${s.size ? ` (${mb(s.size)})` : ''}. ${s.failed ? 'The last download did not finish. Tap to try again.' : 'Tap Update to see what is new and download it.'}`;
-      case 'downloading': return `Downloading version ${s.version}… ${s.percent || 0}%`;
-      case 'ready': return `Version ${s.version} is downloaded. Tap Install update to finish.`;
-    }
-  }
   switch (s.status) {
     case 'checking': return 'Checking for updates…';
     case 'uptodate': return 'DocuView is up to date.';
     case 'downloading': return `Downloading version ${s.version || ''} in the background… ${s.percent || 0}%`;
-    case 'ready': return s.manual ? `Version ${s.version} is available. Press Download update to get the new APK, then open it to install.` : `Version ${s.version} is ready. Press Install update, or it installs automatically when you close DocuView.`;
+    case 'ready': return `Version ${s.version} is ready. Press Install update, or it installs automatically when you close DocuView.`;
     case 'installing': return 'Installing the update. DocuView will restart in a moment…';
     case 'error': return "Couldn't check for updates. Please check your internet connection.";
     case 'unsupported': return api.platform === 'linux'
       ? 'Automatic updates work in the AppImage version. For the .deb package, download the new version from the website.'
       : 'Automatic updates work in the installed version of DocuView.';
-    default: return api.platform === 'android' ? 'DocuView looks for a new version every time it opens. You can also check by hand.' : 'Updates download automatically and install when you close DocuView.';
+    default: return 'Updates download automatically and install when you close DocuView.';
   }
 }
 function renderUpdate(s) {
   if (!s) return;
-  lastUpdate = s;
   const btn = $('#b-check-update'), ready = s.status === 'ready', busy = s.status === 'installing';
-  const open = !!s.native && (s.status === 'available' || s.status === 'downloading');   // Android: opens the update dialog
   $('#update-status').textContent = updateText(s);
-  btn.dataset.mode = open ? 'open' : ready || busy ? 'install' : 'check';
-  btn.disabled = s.status === 'checking' || (s.status === 'downloading' && !s.native) || busy;
-  const hot = ready || busy || open;
-  btn.classList.toggle('primary', hot); btn.classList.toggle('tonal', !hot);
-  btn.querySelector('span').textContent = busy ? 'Installing…' : open ? (s.status === 'downloading' ? `Downloading… ${s.percent || 0}%` : `Update to ${s.version}`) : ready ? (s.manual ? 'Download update' : 'Install update') : 'Check for updates';
-  btn.querySelector('use').setAttribute('href', hot ? '#i-download' : '#i-sync');
+  btn.dataset.mode = ready || busy ? 'install' : 'check';
+  btn.disabled = s.status === 'checking' || s.status === 'downloading' || busy;
+  btn.classList.toggle('primary', ready || busy); btn.classList.toggle('tonal', !(ready || busy));
+  btn.querySelector('span').textContent = busy ? 'Installing…' : ready ? 'Install update' : 'Check for updates';
+  btn.querySelector('use').setAttribute('href', ready || busy ? '#i-download' : '#i-sync');
 }
 api.update.onStatus(renderUpdate);
 api.update.state().then(renderUpdate);
 $('#b-check-update').addEventListener('click', async () => {
-  if ($('#b-check-update').dataset.mode === 'open') { if (openUpdateDialog && lastUpdate) openUpdateDialog(lastUpdate); return; }
   if ($('#b-check-update').dataset.mode === 'install') {
     // The user asked for it: close DocuView, install, and start the new version.
     const ok = await api.update.install();
-    if (!ok) toast(api.platform === 'android' ? "Couldn't open the installer. Please try again." : "Couldn't start the installation. It will install when you close DocuView.");
+    if (!ok) toast("Couldn't start the installation. It will install when you close DocuView.");
     return;
   }
   const s = await api.update.check();
   renderUpdate(s);
   if (s.status === 'uptodate') toast('DocuView is up to date.');
   else if (s.status === 'downloading') toast('Update found. Downloading in the background.');
-  else if (s.status === 'ready' || s.status === 'available') {
-    if (s.native && openUpdateDialog) openUpdateDialog(s);
-    else toast(s.manual ? 'A new version is available.' : 'Update is ready. It installs when you close DocuView.');
-  }
+  else if (s.status === 'ready') toast('Update is ready. It installs when you close DocuView.');
   else if (s.status === 'error') toast("Couldn't check for updates right now.");
   else if (s.status === 'unsupported') toast(api.platform === 'linux' ? 'Automatic updates work in the AppImage version.' : 'Automatic updates work in the installed version.');
 });
@@ -642,182 +616,6 @@ $('#b-prompt-support').addEventListener('click', openDonate);
 
 // ---------------------------------------------------------------- feedback
 const feedback = initFeedback({ api, $, settings, saveSettings, toast });
-
-// ---------------------------------------------------------------- Android (phone) behaviour; does nothing on Windows and Linux
-// "Back" (button or gesture) closes the topmost thing: dialog, find bar, full screen, the document, then the page.
-window.__dvHandleBack = () => {
-  const dlg = document.querySelector('dialog[open]');
-  if (dlg) { dlg.close(); return true; }
-  if (!$('#findbar').hidden) { closeFind(); return true; }
-  if (state.fs) { api.setFullscreen(false); return true; }
-  if (state.view === 'doc') { closeDoc(); return true; }
-  if (state.view !== 'home') { showView('home'); return true; }
-  return false;
-};
-$('#b-back').addEventListener('click', closeDoc);
-if (api.platform === 'android') {
-  $('.dz-text small').textContent = 'Pick a PDF, Word, Excel, PowerPoint, e-book or any other supported file from your phone.';
-  $('#shortcut-list').hidden = true; if ($('#shortcut-list').previousElementSibling) $('#shortcut-list').previousElementSibling.hidden = true;
-  $('#b-donate-upi').hidden = false;
-  $('#b-donate-upi').addEventListener('click', () => api.openExternal(`upi://pay?pa=${UPI_ID}&pn=${encodeURIComponent('Subham Kumar Prusty')}&cu=INR&tn=DocuView`));
-  if (api.recovered) setTimeout(() => toast('DocuView ran out of memory and restarted. Try a smaller zoom or a lighter file.', 9000), 600);
-  // ---- update dialog (check on start, same dialog when you press "Check for updates")
-  const upd = $('#update-dialog');
-  const cleanNotes = (raw) => {
-    let t = String(raw || '').replace(/\r/g, '');
-    const m = t.match(/^#{1,3}[^\n]*what.?s new[^\n]*\n([\s\S]*?)(?=^#{1,3}\s|^---|$(?![\s\S]))/im);
-    if (m) t = m[1];
-    t = t.replace(/<[^>]*>/g, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .split('\n').filter((l) => !/^\s*(\||>|---|\*\*\*)/.test(l) && !/^\s*#{1,6}\s*(updating|downloads?)\b/i.test(l))
-      .map((l) => l.replace(/^\s*#{1,6}\s*/, '').replace(/^\s*[-*]\s+/, '• ').replace(/(\*\*|__|`)/g, '').replace(/\s+$/, '')).join('\n')
-      .replace(/\n{3,}/g, '\n\n').trim();
-    return t.length > 900 ? `${t.slice(0, 900).replace(/\s+\S*$/, '')}…` : t;
-  };
-  const snooze = (v) => { try { localStorage.setItem('docuview.updSnooze', JSON.stringify({ v, t: Date.now() })); } catch { /* ignore */ } };
-  const snoozed = (v) => { try { const o = JSON.parse(localStorage.getItem('docuview.updSnooze') || '{}'); return o.v === v && Date.now() - o.t < 24 * 3600 * 1000; } catch { return false; } };
-  const setMsg = (t) => { $('#upd-msg').textContent = t || ''; $('#upd-msg').hidden = !t; };
-  function renderUpd(s) {
-    $('#upd-sub').textContent = s.status === 'ready' ? 'Everything is downloaded.' : s.status === 'downloading' ? 'Keep using the app. You can close this window.' : 'A newer version of DocuView is ready for you.';
-    const chips = $('#upd-chips');
-    chips.replaceChildren();
-    const chip = (text, cls) => { const c = document.createElement('span'); c.className = cls; c.textContent = text; chips.append(c); };
-    chip(`v${api.appVersion}`, 'upd-chip');
-    const arrow = document.createElement('span'); arrow.className = 'upd-arrow'; arrow.textContent = '→'; chips.append(arrow);
-    chip(`v${s.version || ''}`, 'upd-chip new');
-    if (s.size) chip(mb(s.size), 'upd-chip size');
-    const notes = cleanNotes(s.notes);
-    $('#upd-notes').textContent = notes; $('#upd-notes').hidden = !notes;
-    $('#upd-news').hidden = !notes || s.status === 'downloading';
-    $('#upd-progress').hidden = s.status !== 'downloading';
-    $('#upd-progress').setAttribute('aria-valuenow', String(s.percent || 0));
-    const go = $('#b-upd-go'), later = $('#b-upd-later');
-    go.disabled = false; setMsg('');
-    if (s.status === 'downloading') {
-      $('#upd-title').textContent = 'Downloading update';
-      $('#upd-bar').style.width = `${s.percent || 0}%`; $('#upd-pct').textContent = `${s.percent || 0}%`;
-      go.disabled = true; go.querySelector('span').textContent = 'Downloading…'; go.dataset.act = '';
-      later.textContent = 'Cancel'; later.dataset.act = 'cancel';
-    } else if (s.status === 'ready') {
-      $('#upd-title').textContent = 'Ready to install';
-      setMsg('The update is downloaded. Android will ask you to confirm the installation.');
-      go.querySelector('span').textContent = 'Install'; go.dataset.act = 'install';
-      later.textContent = 'Later'; later.dataset.act = 'later';
-    } else {
-      $('#upd-title').textContent = 'Update available';
-      if (s.failed) setMsg('The download did not finish. Please check your internet connection and try again.');
-      go.querySelector('span').textContent = s.failed ? 'Try again' : 'Download'; go.dataset.act = 'download';
-      later.textContent = 'Later'; later.dataset.act = 'later';
-    }
-  }
-  openUpdateDialog = (s) => {
-    if (!s || !['available', 'downloading', 'ready'].includes(s.status)) return;
-    if (document.querySelector('dialog[open]:not(#update-dialog)')) return;
-    renderUpd(s);
-    if (!upd.open) { upd.showModal(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
-  };
-  api.update.onStatus((s) => {
-    if (!upd.open) return;
-    if (['available', 'downloading', 'ready'].includes(s.status)) renderUpd(s);
-    else if (s.status !== 'checking') upd.close();
-  });
-  $('#b-upd-later').addEventListener('click', () => {
-    if ($('#b-upd-later').dataset.act === 'cancel') { api.update.cancel(); return; }
-    if (lastUpdate && lastUpdate.version) snooze(lastUpdate.version);
-    upd.close();
-  });
-  $('#b-upd-go').addEventListener('click', async () => {
-    const act = $('#b-upd-go').dataset.act;
-    api.haptic('confirm');
-    if (act === 'download') await api.update.download();
-    else if (act === 'install') { const ok = await api.update.install(); if (!ok) setMsg("Couldn't open the installer. Please try again."); }
-  });
-  window.addEventListener('dv-update-needperm', () => {
-    if (lastUpdate && !upd.open) openUpdateDialog(lastUpdate);
-    setMsg('Allow DocuView to install apps on the screen that just opened, then come back. The installation continues by itself.');
-  });
-  window.addEventListener('dv-update-installing', () => { if (upd.open) upd.close(); });
-  window.addEventListener('dv-update-available', (e) => {
-    const d = e.detail;
-    if (d.auto && snoozed(d.version)) return;
-    // reading a document: do not interrupt, but show the dialog as soon as you are back on a normal screen
-    if (d.auto && state.view === 'doc') { noticeWaiting = true; return; }
-    if (lastUpdate) openUpdateDialog(lastUpdate);
-  });
-  let noticeWaiting = false;
-  window.addEventListener('dv-view-change', () => {
-    if (!noticeWaiting || state.view === 'doc') return;
-    noticeWaiting = false;
-    if (lastUpdate && lastUpdate.version && !snoozed(lastUpdate.version)) openUpdateDialog(lastUpdate);
-  });
-  // closing the dialog with Back or a tap outside counts as "Later", so it does not come back at every check
-  upd.addEventListener('close', () => {
-    if (lastUpdate && ['available', 'ready'].includes(lastUpdate.status) && lastUpdate.version) snooze(lastUpdate.version);
-  });
-  document.querySelectorAll('#sidebar .nav').forEach((n) => n.addEventListener('click', () => api.haptic('tick')));
-  // A small "3 / 12" chip while you scroll through a paged document
-  const chip = $('#page-chip');
-  let chipTimer = 0, chipRaf = 0;
-  viewer.addEventListener('scroll', () => {
-    if (state.view !== 'doc' || state.pages < 2 || chipRaf) return;
-    chipRaf = requestAnimationFrame(() => {
-      chipRaf = 0;
-      chip.textContent = `${state.page} / ${state.pages}`;
-      chip.classList.add('show');
-      clearTimeout(chipTimer);
-      chipTimer = setTimeout(() => chip.classList.remove('show'), 1100);
-    });
-  }, { passive: true });
-  // Header that slides away while you read forward and comes back as soon as you scroll back (or reach the top).
-  const root = document.documentElement;
-  const topbar = $('#topbar');
-  let tbHidden = false, lastTop = 0, acc = 0, lockUntil = 0, tbRaf = 0;
-  const measure = () => { root.style.setProperty('--tb-h', String(topbar.offsetHeight)); };   // (margin does not change offsetHeight, so this is right even while hidden)
-  const setBar = (hide) => {
-    if (hide === tbHidden) return;
-    measure();
-    tbHidden = hide; acc = 0;
-    root.classList.toggle('tb-hidden', hide);
-    lockUntil = performance.now() + 320;     // resizing the viewer moves scrollTop a little: ignore that
-  };
-  window.addEventListener('dv-view-change', () => { setBar(false); lastTop = viewer.scrollTop; });
-  new ResizeObserver(measure).observe(topbar);
-  viewer.addEventListener('scroll', () => {
-    if (tbRaf) return;
-    tbRaf = requestAnimationFrame(() => {
-      tbRaf = 0;
-      if (state.view !== 'doc' || document.body.classList.contains('fs')) { if (tbHidden) setBar(false); return; }
-      const top = viewer.scrollTop, d = top - lastTop;
-      lastTop = top;
-      if (performance.now() < lockUntil) return;
-      if (top < 40 || !$('#findbar').hidden) { setBar(false); return; }
-      const atEnd = top + viewer.clientHeight >= viewer.scrollHeight - 4;
-      if (atEnd) return;                     // bouncing at the very end must not flip the header
-      if (Math.sign(d) !== Math.sign(acc)) acc = 0;
-      acc += d;
-      if (acc > 14) setBar(true); else if (acc < -10) setBar(false);
-    });
-  }, { passive: true });
-  // Pinch and double-tap zoom are switched off on purpose (native feel); zoom is in the toolbar buttons.
-  // The app shell must never move: text selection, focus and scrollIntoView can scroll an `overflow: hidden` page,
-  // which pushes the header or the bottom bar out of sight. Anything that scrolls the shell is put straight back.
-  const shell = () => [document.scrollingElement, document.documentElement, document.body, $('#app'), $('#main')];
-  let pinRaf = 0;
-  const pin = () => {
-    if (pinRaf) return;
-    pinRaf = requestAnimationFrame(() => {
-      pinRaf = 0;
-      for (const e of shell()) if (e && (e.scrollTop || e.scrollLeft)) { e.scrollTop = 0; e.scrollLeft = 0; }
-    });
-  };
-  window.addEventListener('scroll', (e) => {
-    const t = e.target;
-    if (t === document || t === document.documentElement || t === document.body || (t && (t.id === 'app' || t.id === 'main'))) pin();
-  }, true);
-  window.addEventListener('focusin', pin);
-  window.addEventListener('resize', pin);
-  window.addEventListener('orientationchange', () => { pin(); setBar(false); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pin(); setBar(false); } });
-}
 
 // ---------------------------------------------------------------- safety net
 window.addEventListener('error', (e) => console.error('Unhandled error', e.error || e.message));

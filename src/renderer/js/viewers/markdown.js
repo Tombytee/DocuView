@@ -22,5 +22,5 @@ export async function render(file, viewer, ctx) {
     if (/^(https?:|mailto:)/i.test(href)) window.api.openExternal(href);
   });
   if (paper.querySelector('img')) ctx.notice('Images that point to files or websites are not loaded, to keep documents private.');
-  return domController(viewer, host, { reflow: true });
+  return domController(viewer, host);
 }
