@@ -366,3 +366,45 @@ html[data-platform="linux"] #sidebar { -webkit-app-region: no-drag; }
 #b-check-update[data-mode="install"] { animation: upd-pop .35s ease-out; }
 @keyframes upd-pop { from { transform: scale(.94); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { #b-check-update[data-mode="install"] { animation: none; } }
+
+/* ---- v1.15: pinned files, Recent search, command palette, document details */
+.row .pin-btn { color: var(--on-surface-var); opacity: 0; transition: opacity .12s, background-color .12s; }
+.row:hover .pin-btn, .row:focus-within .pin-btn, .row .pin-btn[aria-pressed="true"] { opacity: 1; }
+.row .pin-btn[aria-pressed="true"] { color: var(--primary); }
+.row .pin-btn[aria-pressed="true"] .i { fill: currentColor; }
+.list-label { font: 500 12px var(--font); color: var(--on-surface-var); letter-spacing: .06em; text-transform: uppercase; padding: 14px 12px 4px; }
+.list-label:first-child { padding-top: 4px; }
+.recent-search { position: relative; margin: 6px 0 14px; }
+.recent-search .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--on-surface-var); pointer-events: none; }
+#recent-q { width: 100%; padding: 10px 14px 10px 42px; border-radius: 24px; background: var(--surface-container); border: 1px solid transparent; color: var(--on-surface); font: inherit; -webkit-app-region: no-drag; }
+#recent-q::placeholder { color: var(--on-surface-var); }
+#recent-q:hover { border-color: var(--outline-var); }
+#recent-q:focus { outline: none; border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+
+#palette { width: 600px; max-width: calc(100vw - 32px); padding: 0; margin: 12vh auto auto; border-radius: 24px; overflow: hidden; }
+.pal-search { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--outline-var); }
+.pal-search .i { flex: none; color: var(--on-surface-var); }
+#palette input { margin: 0; padding: 6px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 16px; color: var(--on-surface); -webkit-app-region: no-drag; }
+#palette input:focus { outline: none; box-shadow: none; }
+#palette input::placeholder { color: var(--on-surface-var); }
+#pal-list { max-height: min(52vh, 420px); overflow-y: auto; padding: 8px; }
+.pal-group { padding: 10px 12px 4px; font: 500 11.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--on-surface-var); }
+.pal-group:first-child { padding-top: 4px; }
+.pal-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 12px; cursor: pointer; }
+.pal-item .i { flex: none; color: var(--on-surface-var); }
+.pal-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-hint { flex: 0 1 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--on-surface-var); font-size: 12px; text-align: right; }
+.pal-item[aria-selected="true"] { background: var(--primary-container); color: var(--on-primary-container); }
+.pal-item[aria-selected="true"] .i, .pal-item[aria-selected="true"] .pal-hint { color: inherit; }
+.pal-item[aria-selected="true"] .pal-hint { opacity: .75; }
+.pal-empty { padding: 28px 12px; text-align: center; color: var(--on-surface-var); }
+.pal-foot { display: flex; gap: 18px; padding: 10px 20px; border-top: 1px solid var(--outline-var); color: var(--on-surface-var); font-size: 12px; }
+
+#details-dialog { width: 460px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; }
+.det-icon { background: var(--primary-container); color: var(--on-primary-container); }
+.det-icon .i { fill: none; stroke-width: 1.8; }
+.det-list { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 2px; margin: 16px 0 18px; border-radius: 16px; overflow: hidden; }
+.det-list dt, .det-list dd { margin: 0; padding: 10px 14px; background: var(--surface-low); }
+.det-list dt { color: var(--on-surface-var); font-size: 13px; }
+.det-list dd { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+@media (max-width: 480px) { .det-list { grid-template-columns: 1fr; } .det-list dt { padding-bottom: 0; } .det-list dd { padding-top: 2px; } }

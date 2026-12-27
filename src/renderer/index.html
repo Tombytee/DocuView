@@ -53,6 +53,9 @@
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
   </defs>
 </svg>
@@ -113,6 +116,7 @@
     <section id="view-recent" class="view" hidden>
       <div class="page">
         <div class="row-head"><h1>Recent files</h1><button id="b-clear-recent" class="text-btn"><svg class="i"><use href="#i-trash"/></svg><span>Clear all</span></button></div>
+        <div class="recent-search"><svg class="i"><use href="#i-search"/></svg><input id="recent-q" type="search" placeholder="Search recent files" aria-label="Search recent files" autocomplete="off" spellcheck="false"></div>
         <div id="recent-list" class="list"></div>
       </div>
     </section>
@@ -129,6 +133,10 @@
             <label class="switch"><input type="checkbox" id="s-invert"><span></span></label></div>
           <div class="setting"><div><b>Reduce motion</b><small>Turns off transitions and animations.</small></div>
             <label class="switch"><input type="checkbox" id="s-motion"><span></span></label></div>
+          <div class="setting"><div><b>Remember my place</b><small>Reopen a document where you stopped reading, at the same zoom.</small></div>
+            <label class="switch"><input type="checkbox" id="s-resume"><span></span></label></div>
+          <div class="setting"><div><b>Saved places</b><small id="places-info">Nothing saved yet.</small></div>
+            <button id="b-clear-places" class="tonal">Forget all</button></div>
         </div>
         <h2 class="section-title">Developer</h2>
         <section class="dev-card" aria-label="Developer">
@@ -238,6 +246,17 @@
       <div class="dlg-actions fb-buttons"><button type="button" id="b-fb-gmail" class="tonal only-mail"><svg class="i"><use href="#i-mail"/></svg><span>Open Gmail</span></button><button type="button" id="b-fb-addr" class="tonal only-mail"><svg class="i"><use href="#i-copy"/></svg><span>Copy address</span></button><button type="button" id="b-fb-copy2" class="tonal"><svg class="i"><use href="#i-copy"/></svg><span>Copy report</span></button><button type="button" id="b-fb-reopen" class="tonal"><svg class="i"><use href="#i-open"/></svg><span>Open again</span></button><button type="button" id="b-fb-done" class="primary">Done</button></div>
     </div>
   </form>
+</dialog>
+<dialog id="palette" aria-label="Command palette">
+  <div class="pal-search"><svg class="i"><use href="#i-search"/></svg>
+    <input id="pal-input" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" placeholder="Type a command or a file name" autocomplete="off" spellcheck="false"></div>
+  <div id="pal-list" role="listbox" aria-label="Commands and files"></div>
+  <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
+</dialog>
+<dialog id="details-dialog" aria-labelledby="det-title">
+  <div class="dn-head"><span class="sc-icon det-icon"><svg class="i"><use href="#i-info"/></svg></span><h3 id="det-title">Document details</h3></div>
+  <dl id="det-list" class="det-list"></dl>
+  <div class="dlg-actions"><button id="b-details-close" class="ghost">Close</button></div>
 </dialog>
 <dialog id="pwd-dialog">
   <form method="dialog">

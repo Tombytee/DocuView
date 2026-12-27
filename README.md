@@ -24,6 +24,9 @@ Open PDF, Word, Excel, PowerPoint, EPUB, Markdown, images and more — all local
 
 - **54 file types, one app** — PDF, Word, Excel, PowerPoint (incl. slide shows and templates), OpenDocument, RTF, EPUB, Markdown, HTML, CSV, text/JSON/YAML/XML, source code and images.
 - **Reading tools** — zoom, fit width/page, page navigation, rotate, search, full-screen reading mode, right-click menu. Text, code, tables and pictures always stay on the page: long lines wrap or the page widens, and nothing runs out of the paper.
+- **Continue where you left off** — DocuView remembers the page (or position) and zoom of each document and takes you back there when you open it again. Turn it off or forget everything in Settings.
+- **Pin and search your files** — pin the documents you use most so they stay at the top of Home and Recent, and search your recent files by name or folder.
+- **Command palette** — press `Ctrl+K`, type what you want ("dark", "rotate", a file name) and press Enter. **Document details** (`Ctrl+I`) shows type, size, pages and location.
 - **Material 3 design** — clean flat UI with light and dark themes and theme-matched text selection.
 - **Fast on low-end PCs** — engines load only when needed, pages render lazily, and a low-end mode switches animations off.
 - **Private by design** — sandboxed renderer, strict Content-Security-Policy, scripts and external images in documents are blocked.
@@ -77,7 +80,7 @@ To make DocuView your default app for a type: right-click a file → **Open with
 <details>
 <summary><b>⌨️ Keyboard shortcuts</b></summary>
 
-`Ctrl+O` open · `Ctrl+F` find · `F3` / `Shift+F3` next / previous match · `Ctrl +/-` zoom · `Ctrl+0` fit width · `Ctrl+9` fit page ·
+`Ctrl+O` open · `Ctrl+K` command palette · `Ctrl+I` document details · `Ctrl+F` find · `F3` / `Shift+F3` next / previous match · `Ctrl +/-` zoom · `Ctrl+0` fit width · `Ctrl+9` fit page ·
 `Ctrl+1` actual size · `Ctrl+↑/↓` page · `Ctrl+G` go to page · `Ctrl+R` / `Ctrl+Shift+R` rotate · `F11` full screen ·
 `Ctrl+Shift+D` dark/light · `Ctrl+A` select all · `Ctrl+W` close · `Ctrl+,` settings
 </details>
