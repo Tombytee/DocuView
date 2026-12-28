@@ -80,9 +80,9 @@ body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after 
 #sidebar { background: var(--surface); display: flex; flex-direction: column; align-items: stretch; padding: 8px 0 12px; gap: 2px; -webkit-app-region: drag; }
 .brand { height: 48px; display: grid; place-items: center; margin-bottom: 8px; }
 nav { display: flex; flex-direction: column; gap: 12px; }
-.nav { flex-direction: column; gap: 4px; height: auto; border-radius: 0; padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--on-surface-var); background: none !important; }
-.nav .pill { width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background-color .15s; }
-.nav:hover .pill { background: var(--hover); }
+.nav, .side-act { flex-direction: column; gap: 4px; height: auto; border-radius: 0; padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--on-surface-var); background: none !important; }
+.nav .pill, .side-act .pill { width: 56px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background-color .15s; }
+.nav:hover .pill, .side-act:hover .pill { background: var(--hover); }
 .nav.active { color: var(--on-surface); font-weight: 700; }
 .nav.active .pill { background: var(--primary-container); color: var(--on-primary-container); }
 .spacer { flex: 1; }
@@ -408,3 +408,10 @@ html[data-platform="linux"] #sidebar { -webkit-app-region: no-drag; }
 .det-list dt { color: var(--on-surface-var); font-size: 13px; }
 .det-list dd { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 @media (max-width: 480px) { .det-list { grid-template-columns: 1fr; } .det-list dt { padding-bottom: 0; } .det-list dd { padding-top: 2px; } }
+
+/* ---- v1.16: winter effects */
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; opacity: 0; transition: opacity .45s ease; }
+#snow.on { opacity: 1; }
+.side-act[aria-pressed="true"] .pill { color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.side-act[aria-pressed="true"]:hover .pill { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+@media print { #snow { display: none; } }

@@ -2,6 +2,7 @@ import { UserError, esc, el } from './util.js';
 import { initFeedback } from './feedback-ui.js';
 import { createPlaces } from './lib/places.js';
 import { createPins } from './lib/pins.js';
+import { createSnow } from './lib/snow.js';
 import { initPalette, initDetails } from './extras.js';
 
 const api = window.api;
@@ -54,7 +55,7 @@ const SHORTCUTS = [
 const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 
 // ---------------------------------------------------------------- settings & theme
-const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: !!api.lowEnd, resume: true, opens: 0, asked: 0 }; // low-end PCs start with reduced motion
+const defaults = { theme: 'system', zoom: 'fit', invert: false, motion: !!api.lowEnd, winter: true, resume: true, opens: 0, asked: 0 }; // low-end PCs start with reduced motion
 let settings = { ...defaults };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('docuview.settings') || '{}')); } catch { /* ignore */ }
 const saveSettings = () => { try { localStorage.setItem('docuview.settings', JSON.stringify(settings)); } catch { /* ignore */ } };
@@ -73,6 +74,7 @@ function applyTheme() {
   document.documentElement.classList.toggle('invert-docs', !!settings.invert);
   document.body.classList.toggle('reduce-motion', !!settings.motion);
   api.setTheme(dark ? 'dark' : 'light');
+  if (typeof updateWinter === 'function') updateWinter(true);
 }
 mq.addEventListener('change', applyTheme);
 
@@ -103,6 +105,35 @@ function ago(t) {
   if (s < 172800) return 'Yesterday';
   return new Date(t).toLocaleDateString();
 }
+
+// ---------------------------------------------------------------- winter effects
+// Snow falls while it is switched on (the default), the window is visible and you are not reading a document, so it
+// never drifts over text. It costs nothing when it is off: the animation loop is not even running.
+const snowCanvas = $('#snow');
+const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+const snow = createSnow(snowCanvas, { isDark: () => document.documentElement.dataset.theme === 'dark', light: () => !!api.lowEnd || !!settings.motion });
+let snowStopTimer = 0;
+function updateWinter(themeChanged) {
+  const want = settings.winter !== false && !osReduced.matches && !document.hidden && state.view !== 'doc';
+  if (themeChanged) snow.refreshTheme();
+  const btn = $('#b-winter');
+  btn.setAttribute('aria-pressed', String(settings.winter !== false));
+  btn.title = settings.winter !== false ? 'Winter effects: on' : 'Winter effects: off';
+  clearTimeout(snowStopTimer);
+  if (want) { snow.start(); void snowCanvas.offsetWidth; snowCanvas.classList.add('on'); }   // (no delayed callback: a quick off after on must win)
+  else { snowCanvas.classList.remove('on'); snowStopTimer = setTimeout(() => snow.stop(), 500); }   // fade out first, then stop
+}
+function setWinter(on, say) {
+  settings.winter = on;
+  saveSettings();
+  $('#s-winter').checked = on;
+  updateWinter();
+  if (say) toast(on ? (state.view === 'doc' ? 'Winter effects on. Snow rests while you read.' : 'Winter effects on') : 'Winter effects off');
+}
+$('#b-winter').addEventListener('click', () => setWinter(settings.winter === false, true));
+$('#s-winter').addEventListener('change', (e) => setWinter(e.target.checked, false));
+document.addEventListener('visibilitychange', () => updateWinter());
+osReduced.addEventListener('change', () => updateWinter());
 
 // ---------------------------------------------------------------- continue where you left off
 // The place (page or scroll position, zoom) is saved while you read and when you leave the document, and used the
@@ -157,6 +188,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveP
 function showView(name) {
   if (state.view === 'doc' && name !== 'doc') savePlace();
   state.view = name;
+  updateWinter();
   for (const v of ['home', 'recent', 'settings', 'doc']) $('#view-' + v).hidden = v !== name;
   document.querySelectorAll('.nav').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
   if (name !== 'home') $('#donate-prompt').hidden = true;
@@ -552,6 +584,7 @@ $('#s-zoom').value = settings.zoom;
 $('#s-invert').checked = settings.invert;
 $('#s-motion').checked = settings.motion;
 $('#s-resume').checked = settings.resume !== false;
+$('#s-winter').checked = settings.winter !== false;
 $('#s-theme').addEventListener('change', (e) => { settings.theme = e.target.value; saveSettings(); applyTheme(); });
 $('#s-zoom').addEventListener('change', (e) => { settings.zoom = e.target.value; saveSettings(); });
 $('#s-invert').addEventListener('change', (e) => { settings.invert = e.target.checked; saveSettings(); applyTheme(); });
@@ -803,6 +836,7 @@ function paletteItems() {
   add('App', 'Go to Settings', 'i-settings', () => showView('settings'), { keys: 'Ctrl+,', kw: 'preferences options' });
   add('App', 'Switch light or dark theme', 'i-settings', () => { settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; $('#s-theme').value = settings.theme; saveSettings(); applyTheme(); }, { keys: 'Ctrl+Shift+D', kw: 'dark mode night appearance' });
   const upd = $('#b-check-update');
+  add('App', settings.winter === false ? 'Turn winter effects on' : 'Turn winter effects off', 'i-snow', () => setWinter(settings.winter === false, true), { kw: 'snow snowfall christmas animation' });
   add('App', upd.dataset.mode === 'install' ? 'Install update' : 'Check for updates', 'i-sync', () => upd.click(), { kw: 'upgrade version' });
   add('App', 'Send feedback or report a problem', 'i-chat', () => feedback.open({}), { keys: 'F1', kw: 'bug suggestion help' });
   add('App', 'Support DocuView', 'i-heart', openDonate, { kw: 'donate tip upi' });
