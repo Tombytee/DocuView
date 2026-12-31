@@ -3,6 +3,7 @@ import { initFeedback } from './feedback-ui.js';
 import { createPlaces } from './lib/places.js';
 import { createPins } from './lib/pins.js';
 import { createSnow } from './lib/snow.js';
+import { createIce } from './lib/ice.js';
 import { initPalette, initDetails } from './extras.js';
 
 const api = window.api;
@@ -107,13 +108,17 @@ function ago(t) {
 }
 
 // ---------------------------------------------------------------- winter effects
-// Snow falls while it is switched on (the default), the window is visible and you are not reading a document, so it
-// never drifts over text. It costs nothing when it is off: the animation loop is not even running.
+// Snow falls along the top of the window while it is switched on (the default), the window is visible and you are not
+// reading a document, so it never drifts over text. The main buttons wear ice that cracks and shatters when clicked,
+// then freezes again. All of it costs nothing when it is off: no animation loop is running, no frost is drawn.
 const snowCanvas = $('#snow');
 const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 const snow = createSnow(snowCanvas, { isDark: () => document.documentElement.dataset.theme === 'dark', light: () => !!api.lowEnd || !!settings.motion });
+// 'full' = every effect, 'static' = frost only, nothing moves (reduced motion, or the Reduce motion setting, which low-end PCs start with)
+const ice = createIce({ level: () => (settings.winter === false ? 'off' : osReduced.matches || settings.motion ? 'static' : 'full') });
 let snowStopTimer = 0;
 function updateWinter(themeChanged) {
+  ice.sync();
   const want = settings.winter !== false && !osReduced.matches && !document.hidden && state.view !== 'doc';
   if (themeChanged) snow.refreshTheme();
   const btn = $('#b-winter');

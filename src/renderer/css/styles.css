@@ -410,8 +410,72 @@ html[data-platform="linux"] #sidebar { -webkit-app-region: no-drag; }
 @media (max-width: 480px) { .det-list { grid-template-columns: 1fr; } .det-list dt { padding-bottom: 0; } .det-list dd { padding-top: 2px; } }
 
 /* ---- v1.16: winter effects */
-#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; opacity: 0; transition: opacity .45s ease; }
+#snow { position: fixed; top: 0; left: 0; width: 100%; height: 260px; pointer-events: none; z-index: 60; opacity: 0; transition: opacity .6s ease; }   /* JS sets the real height: only the top band */
 #snow.on { opacity: 1; }
 .side-act[aria-pressed="true"] .pill { color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .side-act[aria-pressed="true"]:hover .pill { background: color-mix(in srgb, var(--primary) 20%, transparent); }
 @media print { #snow { display: none; } }
+
+/* ---- v1.17: ice on buttons (winter). Frost is a layer on top of the button; the shatter itself is drawn by js/lib/ice.js */
+@property --ice-a { syntax: '<percentage>'; inherits: false; initial-value: -35%; }   /* how far the frost has grown in from the edges */
+@property --ice-g { syntax: '<percentage>'; inherits: false; initial-value: 220%; }   /* where the glint is (off the button when resting) */
+:root { --ice-edge-soft: rgba(214, 236, 255, .4); --ice-rim-soft: rgba(255, 255, 255, .5); --ice-edge: rgba(212, 235, 255, .58); --ice-mid: rgba(236, 247, 255, .05); --ice-rim: rgba(255, 255, 255, .6); --ice-deep: rgba(150, 200, 250, .75); }
+:root[data-theme="dark"] { --ice-edge-soft: rgba(224, 240, 255, .22); --ice-rim-soft: rgba(255, 255, 255, .32); --ice-edge: rgba(224, 240, 255, .5); --ice-mid: rgba(236, 247, 255, .04); --ice-rim: rgba(255, 255, 255, .55); --ice-deep: rgba(160, 205, 255, .65); }
+
+html.winter .ice-pill { position: relative; }
+html.winter .ice::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background:
+    linear-gradient(115deg, transparent calc(var(--ice-g) - 16%), rgba(255, 255, 255, .9) var(--ice-g), transparent calc(var(--ice-g) + 16%)),
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 42%),
+    radial-gradient(ellipse farthest-corner at 50% 50%, var(--ice-mid) 30%, var(--ice-edge) 100%),
+    radial-gradient(circle at 22% 30%, rgba(255, 255, 255, .95) 0 .6px, transparent 1.3px) 0 0 / 13px 10px,
+    radial-gradient(circle at 70% 64%, rgba(255, 255, 255, .85) 0 .5px, transparent 1.2px) 4px 3px / 19px 15px,
+    radial-gradient(circle at 40% 80%, rgba(255, 255, 255, .8) 0 .5px, transparent 1.1px) 8px 6px / 29px 23px;
+  box-shadow: inset 0 0 0 1px var(--ice-rim), inset 0 1px 5px rgba(255, 255, 255, .7), inset 0 -5px 9px -4px var(--ice-deep);
+  /* two masks, multiplied: the first lets the frost grow in from the edges, the second keeps the middle of the button (its label) clear */
+  mask-image: radial-gradient(ellipse farthest-corner at 50% 50%, transparent var(--ice-a), #000 calc(var(--ice-a) + 35%)),
+              radial-gradient(ellipse farthest-corner at 50% 50%, transparent 46%, rgba(0, 0, 0, .55) 68%, #000 92%);
+  mask-composite: intersect;
+}
+/* the sidebar pills are small and often see-through: a lighter coat */
+html.winter .ice-pill::after {
+  background:
+    linear-gradient(115deg, transparent calc(var(--ice-g) - 16%), rgba(255, 255, 255, .85) var(--ice-g), transparent calc(var(--ice-g) + 16%)),
+    linear-gradient(180deg, rgba(255, 255, 255, .4), rgba(255, 255, 255, 0) 45%),
+    radial-gradient(ellipse farthest-corner at 50% 50%, var(--ice-mid) 30%, var(--ice-edge-soft) 100%),
+    radial-gradient(circle at 22% 30%, rgba(255, 255, 255, .9) 0 .6px, transparent 1.3px) 0 0 / 15px 11px,
+    radial-gradient(circle at 70% 64%, rgba(255, 255, 255, .8) 0 .5px, transparent 1.2px) 5px 3px / 21px 16px;
+  box-shadow: inset 0 0 0 1px var(--ice-rim-soft), inset 0 1px 4px rgba(255, 255, 255, .45), inset 0 -4px 7px -4px var(--ice-deep);
+}
+/* icicles hang from the bottom edge of the larger buttons */
+html.winter .ice:not(.ice-pill)::before {
+  content: ''; position: absolute; left: 10%; right: 10%; top: calc(100% - 3px); height: 10px; pointer-events: none; z-index: 1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .98), rgba(176, 214, 252, .92) 55%, rgba(118, 166, 228, .6));
+  clip-path: polygon(0 0, 1.5% 0, 4.5% 55%, 7.5% 0, 11% 0, 14% 90%, 17% 0, 20.5% 0, 23.5% 45%, 26.5% 0, 30% 0, 33% 100%, 36% 0, 39.5% 0, 42.5% 60%, 45.5% 0, 49% 0, 52% 38%, 55% 0, 58.5% 0, 61.5% 88%, 64.5% 0, 68% 0, 71% 55%, 74% 0, 77.5% 0, 80.5% 75%, 83.5% 0, 87% 0, 90% 48%, 93% 0, 100% 0);
+  transform-origin: 50% 0;
+}
+/* a glint that slides across one button now and then */
+html.ice-anim .ice.ice-glint::after { animation: ice-glint .95s ease-in-out; }
+@keyframes ice-glint { from { --ice-g: -30%; } to { --ice-g: 130%; } }
+/* the frost grows in from the edges, icicles lengthen after it */
+html.ice-anim .ice.ice-freezing::after { animation: ice-grow 1.1s cubic-bezier(.22, .7, .2, 1) var(--d, 0s) backwards; }
+html.ice-anim .ice.ice-freezing:not(.ice-pill)::before { animation: icicle-grow .7s cubic-bezier(.3, 1.3, .5, 1) calc(var(--d, 0s) + .55s) backwards; }
+@keyframes ice-grow { from { --ice-a: 100%; } to { --ice-a: -35%; } }
+@keyframes icicle-grow { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+/* hit: the frost is gone at once (the shards are drawn separately), the button gives a little squeeze */
+html.winter .ice.ice-broken::after, html.winter .ice.ice-broken::before { opacity: 0; animation: none; }
+html.ice-anim .ice.ice-hit { animation: ice-squeeze .3s cubic-bezier(.2, .9, .3, 1.35); }
+@keyframes ice-squeeze { 0% { transform: scale(1); } 28% { transform: scale(.93); } 100% { transform: scale(1); } }
+/* turning winter off: the frost melts away */
+html.thawing .ice::after, html.thawing .ice::before { animation: ice-melt .6s ease forwards; }
+@keyframes ice-melt { to { opacity: 0; } }
+.side-act .i { transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+html.ice-anim .side-act:hover .i, html.ice-anim .side-act:active .i { transform: rotate(60deg); }
+
+/* the pieces that fly when ice breaks */
+#ice-fx { position: fixed; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; contain: strict; }
+.ice-bit { position: absolute; pointer-events: none; will-change: transform, opacity; }
+.ice-shard { width: 100%; height: 100%; background: linear-gradient(135deg, #fff 0%, #d3eaff 38%, #8cbcf3 100%); }
+.ice-icicle { background: linear-gradient(180deg, #fff 0%, #b4d8fc 70%, #86b6ee 100%); }
+@media print { #ice-fx { display: none; } }
