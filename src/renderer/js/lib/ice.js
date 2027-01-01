@@ -1,8 +1,9 @@
-// Ice on buttons. In winter mode the main buttons wear a layer of frost (drawn by CSS). When you click one, the ice
-// cracks and shatters: cracks run across it, the frost breaks into flying shards, icicles drop, a puff of frost
-// dust rises. The button works at once (nothing here ever delays or blocks a click). Then the frost grows back.
+// Ice on the "Browse files" button. In winter mode this one button wears frost (drawn by CSS), a little snow cap on top
+// and icicles underneath. Click it and the ice cracks and shatters: a shock ring, cracks across the frost, flying
+// shards, icicles and snow clumps that drop, sparkles and a puff of frost dust. The button works at once (nothing
+// here ever delays or blocks a click). A moment later the frost grows back and twinkles.
 //
-// The first half of this file is plain maths (cracks, shard physics) so it can be tested without a browser.
+// The first half of this file is plain maths (cracks, shard physics, icicle shapes) so it can be tested without a browser.
 const r1 = (v) => Math.round(v * 10) / 10;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -42,10 +43,12 @@ export function shardPoly(rnd = Math.random) {
 }
 
 // Shards of the frost: they start inside the box and are thrown away from the hit point (a bit upwards), then fall.
+// Sizes come in three grades (fine, medium, a few big pieces) so the break looks like real ice.
 export function makeShards(w, h, ox, oy, count, rnd = Math.random) {
   const out = [];
   for (let i = 0; i < count; i++) {
-    const x = rnd() * w, y = rnd() * h, size = 5 + rnd() * 10;
+    const x = rnd() * w, y = rnd() * h, grade = rnd();
+    const size = grade < 0.45 ? 4 + rnd() * 3 : grade < 0.85 ? 7 + rnd() * 5 : 12 + rnd() * 6;   // 4..18 px
     let dx = x - ox, dy = y - oy;
     const dist = Math.hypot(dx, dy) || 1;
     dx /= dist; dy /= dist;
@@ -58,6 +61,23 @@ export function makeShards(w, h, ox, oy, count, rnd = Math.random) {
   }
   return out;
 }
+
+// ---- icicles: the shape of the row hanging from the bottom edge (an SVG path in a 100 x 16 box)
+export function icicleSpec(rnd = Math.random) {
+  const n = 9, out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({
+      x: r1(((i + 0.5) / n) * 100 + (rnd() - 0.5) * 4),            // % along the edge
+      len: r1(4 + rnd() * 9 + (i % 3 === 1 ? 2 : 0)),               // 4..15
+      w: r1(3.2 + rnd() * 2.2),                                     // width at the top
+    });
+  }
+  return out;
+}
+export function iciclePath(spec) {                     // each icicle is a slightly curved spike
+  return spec.map((s) =>
+    `M${r1(s.x - s.w / 2)} 0Q${r1(s.x - s.w * 0.15)} ${r1(s.len * 0.6)} ${r1(s.x)} ${r1(s.len)}Q${r1(s.x + s.w * 0.15)} ${r1(s.len * 0.6)} ${r1(s.x + s.w / 2)} 0Z`).join('');
+}
 // Icicles that snap off the bottom edge and drop.
 export function makeIcicleDrops(w, h, count, rnd = Math.random) {
   const out = [];
@@ -66,6 +86,26 @@ export function makeIcicleDrops(w, h, count, rnd = Math.random) {
       kind: 'icicle', x: w * (0.14 + rnd() * 0.72), y: h + 3, w: 3.5 + rnd() * 2.5, h: 8 + rnd() * 5, poly: 'polygon(0 0,100% 0,50% 100%)',
       vx: (rnd() - 0.5) * 50, vy: 10 + rnd() * 50, vr: (rnd() - 0.5) * 200, delay: rnd() * 140, life: 600 + rnd() * 250,
     });
+  }
+  return out;
+}
+// Lumps of snow that fall off the snow cap on top of the button.
+export function makeClumps(w, count, rnd = Math.random) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const s = 5 + rnd() * 5;
+    out.push({
+      kind: 'clump', x: w * (0.1 + rnd() * 0.8), y: -3, w: s, h: s, poly: 'circle(50%)',
+      vx: (rnd() - 0.5) * 120, vy: -40 - rnd() * 60, vr: (rnd() - 0.5) * 200, delay: rnd() * 60, life: 600 + rnd() * 300,
+    });
+  }
+  return out;
+}
+// Sparkles: little four-point stars that flash on and around the button.
+export function sparklePoints(w, h, count, rnd = Math.random) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push({ x: r1(-6 + rnd() * (w + 12)), y: r1(-8 + rnd() * (h + 16)), size: r1(8 + rnd() * 8), delay: Math.round(rnd() * 250), life: Math.round(450 + rnd() * 300) });
   }
   return out;
 }
@@ -86,8 +126,8 @@ export function shardFrames(s, steps = 10) {
 // ---------------------------------------------------------------------------------------------------------------
 // The controller. level() says what is allowed right now: 'off' (no ice), 'static' (frost only, nothing moves: for
 // "reduce motion" and low-end PCs) or 'full' (everything).
-const ICE_SELECTOR = 'button.primary, button.tonal, .nav .pill, .side-act .pill';
-const BREAK_AT = 90, BROKEN_FOR = 640, FREEZE_FOR = 1250;       // ms: when the frost breaks, how long it stays away, how long it takes to regrow
+const ICE_SELECTOR = '#b-open-big';
+const BREAK_AT = 90, BROKEN_FOR = 680, FREEZE_FOR = 1300;   // ms: when the frost breaks, how long it stays away, how long it takes to regrow
 
 export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
   const html = doc.documentElement;
@@ -95,22 +135,47 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
   const timers = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
   const hasAnim = () => typeof Element !== 'undefined' && typeof Element.prototype.animate === 'function';
+  const room = () => Math.max(0, 70 - live);             // never more than 70 pieces flying at once, however fast you click
 
+  function decorate(el) {                                // the snow cap and the icicles are two small decorations inside the button
+    if (el.querySelector(':scope > .ice-cap')) return;
+    const cap = doc.createElement('span');
+    cap.className = 'ice-cap'; cap.setAttribute('aria-hidden', 'true');
+    const drip = doc.createElement('span');
+    drip.className = 'ice-drip'; drip.setAttribute('aria-hidden', 'true');
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = doc.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 16'); svg.setAttribute('preserveAspectRatio', 'none');
+    const defs = doc.createElementNS(NS, 'defs');
+    const grad = doc.createElementNS(NS, 'linearGradient');
+    grad.setAttribute('id', 'ice-drip-grad'); grad.setAttribute('x1', '0'); grad.setAttribute('y1', '0'); grad.setAttribute('x2', '0'); grad.setAttribute('y2', '1');
+    for (const [o, c] of [['0', '#ffffff'], ['0.55', '#bcdcfd'], ['1', '#7eb0ec']]) {
+      const st = doc.createElementNS(NS, 'stop'); st.setAttribute('offset', o); st.setAttribute('stop-color', c); grad.append(st);
+    }
+    defs.append(grad);
+    const path = doc.createElementNS(NS, 'path');
+    path.setAttribute('d', iciclePath(icicleSpec())); path.setAttribute('fill', 'url(#ice-drip-grad)');
+    svg.append(defs, path); drip.append(svg);
+    el.append(cap, drip);
+    el.addEventListener('pointermove', (e) => {          // the frost thins out around the pointer, as if warmed by a breath
+      const r = el.getBoundingClientRect();
+      el.style.setProperty('--mx', Math.round(e.clientX - r.left) + 'px'); el.style.setProperty('--my', Math.round(e.clientY - r.top) + 'px');
+    }, { passive: true });
+  }
   function mark() {                                      // dialogs sit in the browser's top layer, above any effect: leave them plain
     doc.querySelectorAll(selector).forEach((el) => {
       if (el.closest('dialog')) return;
-      el.classList.add('ice');
-      if (el.matches('.pill')) el.classList.add('ice-pill');
+      el.classList.add('ice'); decorate(el);
     });
   }
   function resetAll() {
     timers.forEach(clearTimeout); timers.clear();
     doc.querySelectorAll('.ice-broken,.ice-freezing,.ice-hit,.ice-glint').forEach((el) => el.classList.remove('ice-broken', 'ice-freezing', 'ice-hit', 'ice-glint'));
   }
-  function wave() {                                      // when winter starts, the frost spreads over the buttons one after another
+  function wave() {                                      // when winter starts, the frost spreads over the button
     const els = [...doc.querySelectorAll('.ice')];
-    els.forEach((el, i) => { el.style.setProperty('--d', Math.min(i * 70, 560) + 'ms'); el.classList.add('ice-freezing'); });
-    later(() => els.forEach((el) => { el.classList.remove('ice-freezing'); el.style.removeProperty('--d'); }), 2400);
+    els.forEach((el) => { el.style.setProperty('--d', '0ms'); el.classList.add('ice-freezing'); });
+    later(() => els.forEach((el) => { el.classList.remove('ice-freezing'); el.style.removeProperty('--d'); }), 2600);
   }
   function glint() {
     clearTimeout(glintTimer);
@@ -121,7 +186,7 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
         if (list.length) { const el = list[Math.floor(Math.random() * list.length)]; el.classList.add('ice-glint'); later(() => el.classList.remove('ice-glint'), 1000); }
       }
       glint();
-    }, 4200 + Math.random() * 3800);
+    }, 3800 + Math.random() * 3400);
   }
 
   function layer() {
@@ -141,6 +206,26 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
     setTimeout(done, life + 500);
     return n;
   }
+  function flyer(box, rect, s, extra) {                  // a shard / icicle / clump: a glowing wrapper with a clipped shape inside
+    const wrapper = piece(box, { left: rect.left + s.x - s.w / 2 + 'px', top: rect.top + s.y - s.h / 2 + 'px', width: s.w + 'px', height: s.h + 'px',
+      filter: 'drop-shadow(0 0 2px rgba(150,205,255,.95))' },
+      shardFrames(s), { duration: s.life, delay: s.delay, easing: 'linear', fill: 'both' }, s.life + s.delay);
+    const inner = doc.createElement('div');
+    inner.className = 'ice-shard' + (s.kind === 'icicle' ? ' ice-icicle' : s.kind === 'clump' ? ' ice-clump' : '');
+    inner.style.clipPath = s.poly;
+    wrapper.append(inner);
+  }
+  function sparkles(box, rect, count) {
+    for (const s of sparklePoints(rect.width, rect.height, Math.min(count, room()))) {
+      const w = piece(box, { left: rect.left + s.x - s.size / 2 + 'px', top: rect.top + s.y - s.size / 2 + 'px', width: s.size + 'px', height: s.size + 'px',
+        filter: 'drop-shadow(0 0 3px rgba(175,220,255,1))' },
+        [{ transform: 'scale(0) rotate(0deg)', opacity: 0 }, { transform: 'scale(1) rotate(45deg)', opacity: 1, offset: 0.4 }, { transform: 'scale(0) rotate(90deg)', opacity: 0 }],
+        { duration: s.life, delay: s.delay, easing: 'ease-in-out', fill: 'both' }, s.life + s.delay);
+      const inner = doc.createElement('div');
+      inner.className = 'ice-spark';
+      w.append(inner);
+    }
+  }
 
   function burst(el, e) {
     const rect = el.getBoundingClientRect();
@@ -151,17 +236,21 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
     const now = performance.now();
     if (el.__iceAt && now - el.__iceAt < 260) return;   // a double click does not need two explosions
     el.__iceAt = now;
-    const box = layer(), room = Math.max(0, 70 - live), pill = el.classList.contains('ice-pill');
+    const box = layer();
     const radius = getComputedStyle(el).borderRadius;
 
     el.classList.remove('ice-freezing', 'ice-hit'); void el.offsetWidth; el.classList.add('ice-hit');
     later(() => el.classList.remove('ice-hit'), 330);
 
-    // 1. the flash where it was hit
+    // 1. the flash and a shock ring where it was hit
     const R = Math.max(rect.width, rect.height) * 0.5;
     piece(box, { left: rect.left + ox - R + 'px', top: rect.top + oy - R + 'px', width: R * 2 + 'px', height: R * 2 + 'px', borderRadius: '50%',
       background: 'radial-gradient(circle, rgba(255,255,255,.9) 0%, rgba(200,230,255,.4) 32%, rgba(160,205,250,0) 62%)' },
       [{ opacity: 0.9, transform: 'scale(.35)' }, { opacity: 0, transform: 'scale(1.1)' }], { duration: 240, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }, 240);
+    const RR = Math.max(rect.width, rect.height) * 0.34;
+    piece(box, { left: rect.left + ox - RR + 'px', top: rect.top + oy - RR + 'px', width: RR * 2 + 'px', height: RR * 2 + 'px', borderRadius: '50%',
+      border: '2px solid rgba(205,232,255,.95)', boxShadow: '0 0 8px rgba(160,210,255,.8), inset 0 0 8px rgba(160,210,255,.5)' },
+      [{ opacity: 0.85, transform: 'scale(.15)' }, { opacity: 0, transform: 'scale(1.5)' }], { duration: 460, easing: 'cubic-bezier(.15,.7,.25,1)', fill: 'forwards' }, 460);
 
     // 2. cracks run across the ice
     const wrap = piece(box, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px', borderRadius: radius, overflow: 'hidden' },
@@ -181,20 +270,14 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
     }
     wrap.append(svg);
 
-    // 3. the frost breaks: it vanishes from the button and turns into shards, icicles and dust
+    // 3. the ice breaks: shards, icicles and snow clumps fly, sparkles flash, frost dust rises
     later(() => {
       el.classList.remove('ice-freezing'); el.classList.add('ice-broken');
-      const shards = makeShards(rect.width, rect.height, ox, oy, Math.min(room, pill ? 10 : 16)).concat(pill ? [] : makeIcicleDrops(rect.width, rect.height, Math.min(room, 5)));
-      for (const s of shards) {
-        const wrapper = piece(box, { left: rect.left + s.x - s.w / 2 + 'px', top: rect.top + s.y - s.h / 2 + 'px', width: s.w + 'px', height: s.h + 'px',
-          filter: 'drop-shadow(0 0 2px rgba(150,205,255,.95))' },
-          shardFrames(s), { duration: s.life, delay: s.delay, easing: 'linear', fill: 'both' }, s.life + s.delay);
-        const inner = doc.createElement('div');
-        inner.className = s.kind === 'icicle' ? 'ice-shard ice-icicle' : 'ice-shard';
-        inner.style.clipPath = s.poly;
-        wrapper.append(inner);
-      }
-      for (let i = 0; i < Math.min(room, 9); i++) {      // frost dust
+      const nS = Math.min(room(), 22), nI = Math.min(Math.max(0, room() - nS), 6), nC = Math.min(Math.max(0, room() - nS - nI), 6);
+      const pieces = makeShards(rect.width, rect.height, ox, oy, nS).concat(makeIcicleDrops(rect.width, rect.height, nI), makeClumps(rect.width, nC));
+      for (const s of pieces) flyer(box, rect, s);
+      sparkles(box, rect, 6);
+      for (let i = 0; i < Math.min(room(), 9); i++) {     // frost dust
         const a = Math.random() * Math.PI * 2, far = 18 + Math.random() * 38, size = 3 + Math.random() * 4;
         const x = rect.left + ox + (Math.random() - 0.5) * rect.width * 0.5, y = rect.top + oy + (Math.random() - 0.5) * rect.height * 0.5;
         piece(box, { left: x - size + 'px', top: y - size + 'px', width: size * 2 + 'px', height: size * 2 + 'px', borderRadius: '50%',
@@ -204,16 +287,18 @@ export function createIce({ level, selector = ICE_SELECTOR, doc = document }) {
       }
     }, BREAK_AT);
 
-    // 4. a moment later the frost grows back
+    // 4. a moment later the frost grows back, and twinkles when it is done
     later(() => { el.classList.remove('ice-broken'); el.classList.add('ice-freezing'); }, BREAK_AT + BROKEN_FOR);
+    later(() => {
+      const r = el.getBoundingClientRect();
+      if (r.width && cur === 'full') sparkles(layer(), r, 3);
+    }, BREAK_AT + BROKEN_FOR + FREEZE_FOR - 280);
     later(() => el.classList.remove('ice-freezing'), BREAK_AT + BROKEN_FOR + FREEZE_FOR);
   }
 
   doc.addEventListener('click', (e) => {                 // capture phase and no preventDefault: the button's own action is untouched
     if (cur !== 'full') return;
-    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
-    if (!btn) return;
-    const el = btn.classList.contains('ice') ? btn : btn.querySelector(':scope > .ice');
+    const el = e.target && e.target.closest ? e.target.closest('button.ice') : null;
     if (el && el.isConnected) { try { burst(el, e); } catch (err) { console.error(err); } }
   }, true);
 

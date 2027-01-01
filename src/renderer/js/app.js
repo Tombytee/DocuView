@@ -109,8 +109,8 @@ function ago(t) {
 
 // ---------------------------------------------------------------- winter effects
 // Snow falls along the top of the window while it is switched on (the default), the window is visible and you are not
-// reading a document, so it never drifts over text. The main buttons wear ice that cracks and shatters when clicked,
-// then freezes again. All of it costs nothing when it is off: no animation loop is running, no frost is drawn.
+// reading a document, so it never drifts over text. The "Browse files" button wears ice that cracks and shatters when
+// clicked, then freezes again. All of it costs nothing when it is off: no animation loop is running, no frost is drawn.
 const snowCanvas = $('#snow');
 const osReduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 const snow = createSnow(snowCanvas, { isDark: () => document.documentElement.dataset.theme === 'dark', light: () => !!api.lowEnd || !!settings.motion });
